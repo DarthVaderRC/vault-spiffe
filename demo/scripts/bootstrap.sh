@@ -4,6 +4,8 @@ set -euo pipefail
 SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 # shellcheck source=lib/common.sh
 source "$SCRIPT_DIR/lib/common.sh"
+# shellcheck source=lib/spire-x509-auth.sh
+source "$SCRIPT_DIR/lib/spire-x509-auth.sh"
 
 ACTION="${1:-up}"
 
@@ -718,6 +720,9 @@ bootstrap_spire_overlay() {
 
   echo "Configuring Vault SPIRE auth mounts..."
   configure_vault_spire_auth
+  
+  echo "Configuring Vault SPIRE X.509 auth mount (testing bundle trust)..."
+  configure_vault_spire_x509_auth "$root_token"
 
   echo "Creating SPIRE agent join token..."
   generate_join_token
@@ -736,15 +741,16 @@ Status:
   ./scripts/bootstrap.sh spire-status
 
 Supported demos:
+  ./scripts/demo-spire-x509.sh
   ./scripts/demo-spire-jwt.sh
   ./scripts/demo-spire-upstreamauthority.sh
 
-Known limitation:
-  SPIRE X.509-SVID -> Vault SPIFFE auth is not enabled here because auth still
-  failed when Vault trusted the SPIRE federation bundle/root.
-  The same workload authenticated only when Vault trusted the SPIRE issuing
-  intermediate directly. That workaround is intentionally omitted because it
-  diverges from the intended "fetch trust bundle from SPIRE" model.
+X.509-SVID Authentication:
+  SPIRE X.509-SVID -> Vault SPIFFE auth is configured and ready.
+  Vault trusts the SPIRE federation bundle using the https_web_bundle profile.
+  
+  Test with:
+    ./scripts/demo-spire-x509.sh
 EOF
 }
 

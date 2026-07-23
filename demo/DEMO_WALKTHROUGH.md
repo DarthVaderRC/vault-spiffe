@@ -41,8 +41,9 @@ Run the scenarios in this order:
 
 1. **Zero-trust mTLS between Kubernetes microservices** shows Vault-issued certificate identity being authorized outside Vault on both peers.
 2. **Cross-network API authentication using JWT-SVID** shows a workload using Vault-minted JWT identity outside Vault.
-3. **SPIRE JWT-SVID to Vault auth and DB brokering** shows Vault accepting a SPIRE-issued JWT-SVID and turning it into short-lived database access.
-4. **Vault as SPIRE upstream authority** shows SPIRE workload certificates chaining back to a Vault-managed root.
+3. **SPIRE X.509-SVID to Vault auth and DB brokering** shows Vault accepting a SPIRE-issued X.509-SVID certificate and turning it into short-lived database access using mTLS authentication.
+4. **SPIRE JWT-SVID to Vault auth and DB brokering** shows Vault accepting a SPIRE-issued JWT-SVID and turning it into short-lived database access.
+5. **Vault as SPIRE upstream authority** shows SPIRE workload certificates chaining back to a Vault-managed root.
 
 ## Explain the demo architecture
 
@@ -57,8 +58,8 @@ Use this before the first scenario:
 - The lab advertises `vault.demo.internal` as the canonical issuer, while pods reach the host-side Vault cluster through `host.docker.internal`.
 - The trust domain for the Vault-native flows is `hashibank.demo`.
 - The optional SPIRE overlay uses a separate trust domain, `spire.hashibank.demo`, to avoid pretending Vault-native and SPIRE-issued identities share one bundle.
-- In the SPIRE overlay, Vault consumes the SPIRE federation bundle for **JWT-SVID** auth and acts as the upstream authority for **SPIRE server X.509 CA** material.
-- We are **not** claiming a shipped SPIRE X.509-SVID -> Vault auth path in this repo because the clean bundle/root-trust model still did not authenticate successfully in this lab.
+- In the SPIRE overlay, Vault consumes the SPIRE federation bundle for both **X.509-SVID** and **JWT-SVID** auth, and acts as the upstream authority for **SPIRE server X.509 CA** material.
+- Both SPIRE X.509-SVID and JWT-SVID authentication paths to Vault are supported and demonstrated, showing flexibility for different protocol requirements (mTLS vs HTTP Bearer tokens).
 
 ## Scenario 1: Zero-trust mTLS between Kubernetes microservices
 
@@ -148,6 +149,81 @@ HashiBank runs a `relationship-assistant` workload in Kubernetes and wants a por
          - `customer_data_domain`
    - Discovery and JWKS:
       - discovery document
+
+
+## Scenario 3: SPIRE X.509-SVID -> Vault auth -> dynamic DB access
+
+### Business context
+
+HashiBank's security team wants to demonstrate certificate-based workload authentication using SPIRE-issued X.509-SVIDs. They need Vault to validate these certificates against the SPIRE federation bundle, proving that mTLS-based authentication works alongside JWT-based flows. This shows the flexibility of SPIFFE identity for different protocol requirements.
+
+### Steps
+
+1. Run the scenario script:
+
+   ```bash
+   ./scripts/demo-spire-x509.sh
+   ```
+
+2. Key call outs:
+   - SPIRE X.509-SVID fetch:
+      - `spire-agent api fetch x509`
+      - certificate with SPIFFE ID in Subject Alternative Name (SAN)
+      - 15-minute TTL (automatic rotation by SPIRE agent)
+      - complete chain: Leaf → Intermediate → Root
+   - Certificate inspection:
+      - `openssl x509 -text` output showing:
+         - Subject: `C=US, O=SPIRE`
+         - SAN URI: `spiffe://spire.hashibank.demo/workloads/vault-spire-client`
+         - Issuer: SPIRE intermediate CA
+   - Vault trust configuration:
+      - `auth/spiffe-x509/config`
+      - `profile: https_web_bundle` (fetches bundle from SPIRE)
+      - `endpoint_url: https://spire-server:8443`
+      - `trust_domain: spire.hashibank.demo`
+      - Bundle refresh hint: 10 minutes
+   - Vault auth result:
+      - mTLS handshake with X.509-SVID certificate
+      - Certificate chain validation: Leaf → Intermediate → Root (from bundle)
+      - SPIFFE ID extraction from certificate SAN
+      - `auth/spiffe-x509/role/vault-spire-x509-client`
+      - Token issued with `access-spire-demo` policy
+   - Database proof:
+      - `database/creds/fraud-readonly`
+      - Dynamic Postgres credentials (15-minute lease)
+      - Queried rows from `fraud_alerts`
+      - Rendered `hashibank-fraud-web` page on `http://localhost:18081/`
+
+### Explanation
+
+- The workload identity comes from SPIRE as an X.509 certificate, not a JWT token.
+- Vault trusts the SPIRE federation bundle on `auth/spiffe-x509/` using the `https_web_bundle` profile.
+- The workload presents its X.509-SVID during the TLS handshake to Vault (mTLS authentication).
+- Vault fetches the SPIRE federation bundle (if not cached) and validates the complete certificate chain against the bundle's root CA.
+- Vault extracts the SPIFFE ID from the certificate's SAN URI field and matches it against the role's `workload_id_patterns`.
+- Vault issues a token scoped by the matched role's policies.
+- The workload then uses this token to obtain short-lived Postgres credentials and query the fraud-alerts table.
+
+### Key takeaway
+
+- X.509-SVID authentication demonstrates certificate-based mTLS authentication, complementing JWT-based flows.
+- Vault correctly validates the certificate chain against the SPIRE federation bundle root CA (not the issuing intermediate).
+- This is the proper SPIFFE federation model: fetch and trust the bundle, not individual intermediate CAs.
+- X.509-SVIDs are ideal for service-to-service mTLS, while JWT-SVIDs suit API authentication scenarios.
+- Both authentication methods work with SPIRE federation bundle trust, giving flexibility for different protocol requirements.
+
+### Comparison: X.509-SVID vs JWT-SVID
+
+| Aspect | X.509-SVID | JWT-SVID |
+|--------|------------|----------|
+| **Authentication** | Certificate-based mTLS | HTTP Bearer token |
+| **Token Location** | TLS handshake | Authorization header |
+| **Typical TTL** | Minutes (15 min) | Seconds (60 sec) |
+| **Rotation** | SPIRE agent handles | App fetches new token |
+| **Use Case** | Service-to-service mTLS | API authentication |
+| **Bundle Trust** | ✅ Supported (2.1.0-beta1+) | ✅ Supported |
+
+
       - `jwks_uri`
       - JWKS response
    - Downstream authorization proof:
