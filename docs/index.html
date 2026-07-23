@@ -1048,6 +1048,159 @@
     </section>
 
     <section class="chapter" id="spire-jwt" data-label="SPIRE to Vault">
+
+    <section class="chapter" id="spire-x509" data-label="SPIRE X.509-SVID">
+      <span class="chapter-num">05A · SPIRE X.509 to Vault</span>
+      <h2>Certificate-based workload authentication using SPIRE-issued X.509-SVIDs with Vault bundle trust.</h2>
+      <p class="lede">This demonstrates mTLS-based authentication where Vault validates X.509-SVID certificates against the SPIRE federation bundle. The workload presents its certificate during the TLS handshake, Vault validates the complete chain, and issues a token for database access.</p>
+
+      <div class="chip-row">
+        <button class="node" data-node="spire-server" type="button">spire-server</button>
+        <button class="node" data-node="spire-agent" type="button">spire-agent</button>
+        <button class="node" data-node="spire-client" type="button">spire client</button>
+        <button class="node" data-node="fraud-db" type="button">fraud_alerts</button>
+      </div>
+
+      <div class="svg-frame">
+        <svg viewBox="0 0 980 300" role="img" aria-labelledby="spire-x509-title spire-x509-desc">
+          <title id="spire-x509-title">SPIRE X.509-SVID to Vault auth and DB brokering</title>
+          <desc id="spire-x509-desc">SPIRE issues an X.509-SVID, Vault trusts the federation bundle, validates certificate chain, brokers dynamic database credentials, and the workload accesses fraud alerts.</desc>
+          <defs>
+            <filter id="spirex509-shadow" x="-5%" y="-5%" width="110%" height="120%">
+              <feDropShadow dx="0" dy="2" stdDeviation="3" flood-opacity="0.1"/>
+            </filter>
+            <marker id="spirex509-arrow" viewBox="0 0 7 7" refX="6" refY="3.5" markerWidth="7" markerHeight="7" orient="auto">
+              <polyline points="0,0 6,3.5 0,7" fill="none" stroke="#6f6f6f" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+            </marker>
+          </defs>
+          <rect x="12" y="12" width="956" height="276" rx="18" fill="#ffffff" stroke="#e0e0e0"/>
+          <text x="38" y="46" class="sv-eyebrow">workflow B1</text>
+          <text x="38" y="76" class="sv-title">SPIRE supplies X.509 workload identity. Vault validates via bundle trust and supplies policy-backed outcome.</text>
+
+          <g class="svg-hotspot" data-node="spire-server" tabindex="0" role="button">
+            <rect x="56" y="126" width="148" height="72" rx="8" fill="#ff832b" filter="url(#spirex509-shadow)"/>
+            <text x="130" y="152" text-anchor="middle" class="sv-node-eyebrow">CONTROL PLANE</text>
+            <text x="130" y="178" text-anchor="middle" class="sv-node-title">spire-server</text>
+          </g>
+          <g class="svg-hotspot" data-node="spire-agent" tabindex="0" role="button">
+            <rect x="234" y="126" width="138" height="72" rx="8" fill="#1192e8" filter="url(#spirex509-shadow)"/>
+            <text x="303" y="152" text-anchor="middle" class="sv-node-eyebrow">AGENT</text>
+            <text x="303" y="178" text-anchor="middle" class="sv-node-title">spire-agent</text>
+          </g>
+          <g class="svg-hotspot" data-node="spire-client" tabindex="0" role="button">
+            <rect x="406" y="126" width="130" height="72" rx="8" fill="#8a3ffc" filter="url(#spirex509-shadow)"/>
+            <text x="471" y="152" text-anchor="middle" class="sv-node-eyebrow">WORKLOAD</text>
+            <text x="471" y="178" text-anchor="middle" class="sv-node-title">spire client</text>
+          </g>
+          <g class="svg-hotspot" data-node="vault" tabindex="0" role="button">
+            <rect x="596" y="92" width="188" height="92" rx="10" fill="#8a3ffc" filter="url(#spirex509-shadow)"/>
+            <text x="690" y="118" text-anchor="middle" class="sv-node-eyebrow">VAULT AUTHZ PLANE</text>
+            <text x="690" y="144" text-anchor="middle" class="sv-node-title">auth/spiffe-x509 + database/</text>
+            <text x="690" y="162" text-anchor="middle" class="sv-node-body">Bundle trust + DB creds</text>
+          </g>
+          <g class="svg-hotspot" data-node="fraud-db" tabindex="0" role="button">
+            <rect x="826" y="126" width="118" height="72" rx="8" fill="#24a148" filter="url(#spirex509-shadow)"/>
+            <text x="885" y="152" text-anchor="middle" class="sv-node-eyebrow">DATA</text>
+            <text x="885" y="178" text-anchor="middle" class="sv-node-title">fraud_alerts</text>
+          </g>
+
+          <path d="M204,162 C214,162 224,162 234,162" fill="none" stroke="#6f6f6f" stroke-width="1.6" marker-end="url(#spirex509-arrow)"/>
+          <path d="M372,162 C382,162 392,162 406,162" fill="none" stroke="#6f6f6f" stroke-width="1.6" marker-end="url(#spirex509-arrow)"/>
+          <path d="M536,162 C554,156 572,150 596,144" fill="none" stroke="#6f6f6f" stroke-width="1.6" marker-end="url(#spirex509-arrow)"/>
+          <path d="M784,162 C796,162 808,162 826,162" fill="none" stroke="#6f6f6f" stroke-width="1.6" marker-end="url(#spirex509-arrow)"/>
+          <text x="252" y="150" class="sv-edge">Workload API</text>
+          <text x="432" y="150" class="sv-edge">X.509-SVID</text>
+          <text x="558" y="132" class="sv-edge">mTLS (cert auth)</text>
+          <text x="792" y="150" class="sv-edge">dynamic DB creds</text>
+
+          <circle class="particle" r="3.4" fill="#8a3ffc" opacity="0">
+            <animateMotion dur="6.2s" repeatCount="indefinite" path="M372,162 C382,162 392,162 406,162 C554,156 572,150 596,144 C796,162 808,162 826,162"/>
+            <animate attributeName="opacity" values="0;0.95;0.95;0" keyTimes="0;0.08;0.92;1" dur="6.2s" repeatCount="indefinite"/>
+          </circle>
+        </svg>
+        <div class="svg-caption">
+          <strong>Key difference from JWT:</strong> X.509-SVID uses certificate-based mTLS authentication. Vault validates the complete certificate chain (Leaf → Intermediate → Root) against the SPIRE federation bundle. This demonstrates proper bundle trust without requiring direct intermediate CA trust. Ideal for service-to-service mTLS scenarios.
+        </div>
+      </div>
+
+      <h3>X.509-SVID Authentication Flow</h3>
+      <ol>
+        <li><strong>Certificate Issuance:</strong> SPIRE agent issues X.509-SVID with SPIFFE ID in Subject Alternative Name (SAN)</li>
+        <li><strong>mTLS Handshake:</strong> Workload presents certificate during TLS handshake to Vault</li>
+        <li><strong>Bundle Fetch:</strong> Vault fetches SPIRE federation bundle (if not cached) from <code class="inline">https://spire-server:8443</code></li>
+        <li><strong>Chain Validation:</strong> Vault validates complete certificate chain against bundle root CA</li>
+        <li><strong>SPIFFE ID Extraction:</strong> Vault extracts SPIFFE ID from certificate SAN URI</li>
+        <li><strong>Role Matching:</strong> Vault matches SPIFFE ID against role's workload ID patterns</li>
+        <li><strong>Token Issuance:</strong> Vault issues token with configured policies</li>
+        <li><strong>Database Access:</strong> Workload uses token to obtain dynamic credentials</li>
+      </ol>
+
+      <h3>Configuration</h3>
+      <pre><code>vault write auth/spiffe-x509/config \
+  trust_domain=spire.hashibank.demo \
+  profile=https_web_bundle \
+  endpoint_url=https://spire-server:8443 \
+  endpoint_root_ca_truststore_pem=@/path/to/bundle-endpoint-ca.crt
+
+vault write auth/spiffe-x509/role/vault-spire-x509-client \
+  token_type=batch \
+  token_policies=access-spire-demo \
+  workload_id_patterns=workloads/vault-spire-client</code></pre>
+
+      <h3>Benefits</h3>
+      <ul>
+        <li><strong>mTLS-based:</strong> Certificate authentication, no bearer tokens in HTTP headers</li>
+        <li><strong>Bundle trust:</strong> Single source of truth, automatic updates via bundle refresh</li>
+        <li><strong>Certificate rotation:</strong> Handled automatically by SPIRE agent (15-minute TTL)</li>
+        <li><strong>Chain validation:</strong> Complete trust path verification (Leaf → Intermediate → Root)</li>
+        <li><strong>Proper federation:</strong> Uses SPIFFE federation bundle model, not direct intermediate trust</li>
+      </ul>
+
+      <h3>Comparison: X.509-SVID vs JWT-SVID</h3>
+      <table>
+        <thead>
+          <tr>
+            <th>Aspect</th>
+            <th>X.509-SVID</th>
+            <th>JWT-SVID</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>Authentication</strong></td>
+            <td>Certificate-based mTLS</td>
+            <td>HTTP Bearer token</td>
+          </tr>
+          <tr>
+            <td><strong>Token Location</strong></td>
+            <td>TLS handshake</td>
+            <td>Authorization header</td>
+          </tr>
+          <tr>
+            <td><strong>Typical TTL</strong></td>
+            <td>Minutes (15 min)</td>
+            <td>Seconds (60 sec)</td>
+          </tr>
+          <tr>
+            <td><strong>Rotation</strong></td>
+            <td>SPIRE agent handles</td>
+            <td>App fetches new token</td>
+          </tr>
+          <tr>
+            <td><strong>Use Case</strong></td>
+            <td>Service-to-service mTLS</td>
+            <td>API authentication</td>
+          </tr>
+          <tr>
+            <td><strong>Bundle Trust</strong></td>
+            <td>✅ Supported (2.1.0-beta1+)</td>
+            <td>✅ Supported</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+
       <span class="chapter-num">05 · SPIRE to Vault</span>
       <h2>The SPIRE overlay proves that Vault can consume attested workload identity without forcing a second, unrelated auth contract.</h2>
       <p class="lede">This is the clean SPIRE-to-Vault story in the repo today: a SPIRE-issued JWT-SVID is accepted by Vault’s SPIFFE auth method, and Vault turns that trusted identity into short-lived database credentials for a concrete fraud-data query.</p>
