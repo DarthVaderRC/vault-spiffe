@@ -2,7 +2,7 @@ name: vault-spiffe-demo
 
 services:
   hashibank-vault:
-    image: ${VAULT_ENTERPRISE_IMAGE:-hashicorp/vault-enterprise:2.1.0-beta1-ent}
+    image: ${VAULT_ENTERPRISE_IMAGE:-hashicorp/vault-enterprise:2.0.0-ent}
     user: "0:0"
     cap_add:
       - IPC_LOCK
