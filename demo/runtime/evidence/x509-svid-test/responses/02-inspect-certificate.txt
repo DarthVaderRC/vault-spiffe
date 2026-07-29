@@ -1,0 +1,41 @@
+Certificate:
+    Data:
+        Version: 3 (0x2)
+        Serial Number:
+            a9:54:74:5d:55:66:9b:f8:d2:e4:48:c0:ab:9e:84:84
+        Signature Algorithm: ecdsa-with-SHA256
+        Issuer: C=US, O=SPIFFE, serialNumber=55745376375898695008980160649851730482
+        Validity
+            Not Before: Jul 23 00:18:38 2026 GMT
+            Not After : Jul 23 00:33:48 2026 GMT
+        Subject: C=US, O=SPIRE
+        Subject Public Key Info:
+            Public Key Algorithm: id-ecPublicKey
+                Public-Key: (256 bit)
+                pub:
+                    04:9a:b0:2c:7e:c1:fc:ae:c6:57:5b:2d:9e:69:f8:
+                    d1:c8:96:1c:d9:9f:61:d7:3d:5e:e3:6f:ac:f9:35:
+                    d2:dd:d5:29:f1:cf:bb:75:60:e6:56:11:f4:dc:a4:
+                    56:41:24:6f:d8:07:c0:66:21:03:fc:97:f8:00:68:
+                    8c:d9:cb:62:1a
+                ASN1 OID: prime256v1
+                NIST CURVE: P-256
+        X509v3 extensions:
+            X509v3 Key Usage: critical
+                Digital Signature, Key Encipherment, Key Agreement
+            X509v3 Extended Key Usage: 
+                TLS Web Server Authentication, TLS Web Client Authentication
+            X509v3 Basic Constraints: critical
+                CA:FALSE
+            X509v3 Subject Key Identifier: 
+                79:A3:FF:F0:31:6B:91:6D:92:69:73:8C:50:8A:6B:F6:DB:D1:28:81
+            X509v3 Authority Key Identifier: 
+                B0:CB:E1:29:F7:F2:75:6B:19:1E:34:A6:A5:7F:6A:C3:89:3E:47:67
+            X509v3 Subject Alternative Name: 
+                URI:spiffe://spire.hashibank.demo/workloads/vault-spire-client
+    Signature Algorithm: ecdsa-with-SHA256
+    Signature Value:
+        30:45:02:21:00:80:17:6e:b8:7e:d3:8c:ab:de:f2:c2:da:23:
+        02:ad:f1:ff:6e:55:a1:06:35:a0:97:82:bf:9f:6c:57:83:80:
+        98:02:20:12:cb:39:34:50:61:f5:e5:1a:1c:5a:b7:91:3c:af:
+        3e:05:7f:0b:a8:1d:82:e7:2a:89:6a:6a:5e:92:cb:26:f0

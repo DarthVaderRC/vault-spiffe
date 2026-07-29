@@ -1,0 +1,42 @@
+[
+  {
+    "account_mask": "**** 1042",
+    "severity": "HIGH",
+    "status": "UNDER_REVIEW",
+    "amount": 9284.11,
+    "merchant": "Offshore Wire Exchange",
+    "event_time": "2026-06-22T00:40:51.379980+00:00"
+  },
+  {
+    "account_mask": "**** 7781",
+    "severity": "MEDIUM",
+    "status": "NEW",
+    "amount": 1240.0,
+    "merchant": "High Velocity Card Not Present",
+    "event_time": "2026-06-22T00:18:51.379980+00:00"
+  },
+  {
+    "account_mask": "**** 2219",
+    "severity": "CRITICAL",
+    "status": "ESCALATED",
+    "amount": 18250.55,
+    "merchant": "Cross-border Beneficiary Change",
+    "event_time": "2026-06-21T23:57:51.379980+00:00"
+  },
+  {
+    "account_mask": "**** 5510",
+    "severity": "LOW",
+    "status": "WATCH",
+    "amount": 245.12,
+    "merchant": "New Device Retail Purchase",
+    "event_time": "2026-06-21T23:32:51.379980+00:00"
+  },
+  {
+    "account_mask": "**** 8893",
+    "severity": "HIGH",
+    "status": "BLOCKED",
+    "amount": 6400.0,
+    "merchant": "After-hours ACH Modification",
+    "event_time": "2026-06-21T23:02:51.379980+00:00"
+  }
+]

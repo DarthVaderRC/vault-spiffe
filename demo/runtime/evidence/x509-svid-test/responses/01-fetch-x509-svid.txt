@@ -1,0 +1,13 @@
+Received 1 svid after 5.652917ms
+
+SPIFFE ID:		spiffe://spire.hashibank.demo/workloads/vault-spire-client
+SVID Valid After:	2026-07-23 00:18:38 +0000 UTC
+SVID Valid Until:	2026-07-23 00:33:48 +0000 UTC
+Intermediate #1 Valid After:	2026-07-23 00:10:58 +0000 UTC
+Intermediate #1 Valid Until:	2026-07-24 00:11:28 +0000 UTC
+CA #1 Valid After:	2026-07-23 00:10:57 +0000 UTC
+CA #1 Valid Until:	2027-07-23 00:11:27 +0000 UTC
+
+Writing SVID #0 to file /workspace/demo/runtime/evidence/x509-svid-test/certificates/svid.0.pem.
+Writing key #0 to file /workspace/demo/runtime/evidence/x509-svid-test/certificates/svid.0.key.
+Writing bundle #0 to file /workspace/demo/runtime/evidence/x509-svid-test/certificates/bundle.0.pem.

@@ -1,0 +1,1 @@
+spire-agent api fetch x509 -socketPath /run/spire/agent/public/api.sock -write /workspace/demo/runtime/evidence/x509-svid-test/certificates

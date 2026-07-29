@@ -1,0 +1,27 @@
+{
+  "request_id": "95a3ab14-6ff9-0693-ac83-b2e2865f9bd7",
+  "lease_id": "",
+  "lease_duration": 0,
+  "renewable": false,
+  "data": {
+    "alias_metadata": {},
+    "display_name": "vault-spire-x509-client",
+    "name": "vault-spire-x509-client",
+    "token_bound_cidrs": [],
+    "token_explicit_max_ttl": 0,
+    "token_max_ttl": 0,
+    "token_no_default_policy": false,
+    "token_num_uses": 0,
+    "token_period": 0,
+    "token_policies": [
+      "access-spire-demo"
+    ],
+    "token_ttl": 0,
+    "token_type": "batch",
+    "workload_id_patterns": [
+      "workloads/vault-spire-client"
+    ]
+  },
+  "warnings": null,
+  "mount_type": "spiffe"
+}

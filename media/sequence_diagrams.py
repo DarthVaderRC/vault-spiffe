@@ -279,6 +279,31 @@ def diagrams() -> list[Diagram]:
         ],
     ))
 
+    # 2A. SPIRE X.509-SVID to Vault auth and dynamic Postgres access
+    out.append(Diagram(
+        slug="sequence-spire-x509",
+        title="SPIRE X.509-SVID to Vault auth and dynamic DB access",
+        subtitle="SPIRE Workload API -> Vault SPIFFE X.509 login (mTLS) -> dynamic Postgres credentials",
+        footer="SPIRE X.509 identity becomes a Vault token via certificate-based mTLS authentication, then a short-lived Postgres login, then fraud data",
+        participants=[
+            Participant("vault-spire-client", "fraud workload", "#0f62fe"),
+            Participant("SPIRE Agent", "Workload API", "#ff832b"),
+            Participant("Vault", "hashibank.demo", "#8a3ffc"),
+            Participant("Postgres", "fraud_alerts", "#007d79"),
+        ],
+        messages=[
+            Message(0, 1, "fetch x509 -socketPath /run/spire/agent/public/api.sock", "Workload API socket", "request"),
+            Message(1, 0, "X.509-SVID + private key + bundle", "SPIFFE ID in cert SAN, 15min TTL", "response"),
+            Message(0, 2, "POST auth/spiffe-x509/login (mTLS)", "client cert: X.509-SVID", "request"),
+            Message(2, 2, "fetch SPIRE bundle, validate cert chain", "Leaf → Intermediate → Root (bundle)", "self"),
+            Message(2, 0, "Vault client token", "fraud-readonly policy", "response"),
+            Message(0, 2, "GET database/creds/fraud-readonly", "vault token", "request"),
+            Message(2, 0, "dynamic Postgres user", "username/password, lease TTL", "response"),
+            Message(0, 3, "SELECT ... FROM fraud_alerts", "login as ephemeral user", "request"),
+            Message(3, 0, "fraud alert rows", "rendered to fraud dashboard", "response-blue"),
+        ],
+    ))
+
     # 3. Vault as SPIRE upstream authority
     out.append(Diagram(
         slug="sequence-spire-upstreamauthority",

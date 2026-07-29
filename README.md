@@ -17,6 +17,10 @@ For a GitHub Pages-ready architecture guide, open [docs/index.html](./docs/index
    - Vault `auth/kubernetes` as the initial trust source
    - **Sub-use case A1:** Kubernetes auth -> Vault-issued X.509 identities for `payments-api` and `mtls-backend` -> zero-trust mTLS -> payment settlement status
    - **Sub-use case A2:** Kubernetes auth -> JWT-SVID minting with business metadata -> discovery and JWKS retrieval -> claim-authorized relationship insights API -> next-best action
+1. **SPIRE X.509-SVID to Vault auth and DB brokering** *(optional)*
+   - SPIRE agent fetch of an X.509-SVID for `spiffe://spire.hashibank.demo/workloads/vault-spire-client`
+   - Vault SPIFFE X.509 auth configured from the SPIRE federation bundle
+   - Dynamic Postgres credentials and a fraud-alerts query proving the returned Vault token is policy-scoped
 1. **SPIRE JWT-SVID to Vault auth and DB brokering** *(optional)*
    - SPIRE agent fetch of a JWT-SVID for `spiffe://spire.hashibank.demo/workloads/vault-spire-client`
    - Vault SPIFFE JWT auth configured from the SPIRE federation bundle
@@ -56,13 +60,15 @@ Run the following commands from `demo/` unless noted otherwise.
 The Compose file defaults to:
 
 ```text
-hashicorp/vault-enterprise:2.0.0-ent
+hashicorp/vault-enterprise:2.1.0-beta1-ent
 ```
+
+> **Note:** X.509-SVID authentication with SPIRE bundle trust requires Vault Enterprise 2.1.0-beta1 or later.
 
 Override the image with:
 
 ```bash
-export VAULT_ENTERPRISE_IMAGE=hashicorp/vault-enterprise:2.0-ent
+export VAULT_ENTERPRISE_IMAGE=hashicorp/vault-enterprise:2.1.0-beta1-ent
 ```
 
 Default host ports:
@@ -220,6 +226,30 @@ engine. It shows:
 - Lease revocation that immediately makes the credential stop working, proving
   just-in-time, revocable access
 
+### SPIRE X.509-SVID to Vault auth and dynamic DB access
+
+```bash
+./scripts/demo-spire-x509.sh
+```
+
+Run this after `./scripts/bootstrap.sh spire`.
+
+![SPIRE X.509-SVID to Vault auth and dynamic DB access sequence](./media/sequence-spire-x509.svg)
+
+This flow shows:
+
+- The raw SPIRE agent `fetch x509` response for the `vault-spire-client` workload
+- X.509-SVID certificate inspection showing SPIFFE ID in SAN
+- Vault `auth/spiffe-x509/config` configured with `profile=https_web_bundle`
+- Vault `auth/spiffe-x509/role/vault-spire-x509-client` configuration
+- A successful Vault login using X.509-SVID client certificate authentication
+- Certificate chain validation: Leaf → Intermediate → Root (from bundle)
+- A read of `database/creds/fraud-readonly`
+- The resulting Postgres query against `fraud_alerts`
+- The prepared `hashibank-fraud-web` page that renders the queried rows
+
+This demonstrates the supported SPIRE-to-Vault X.509 auth path using federation bundle trust, which was enabled in Vault Enterprise 2.1.0-beta1.
+
 ### SPIRE JWT-SVID to Vault auth and dynamic DB access
 
 ```bash
@@ -240,7 +270,7 @@ This flow shows:
 - The resulting Postgres query against `fraud_alerts`
 - The prepared `hashibank-fraud-web` page that renders the queried rows
 
-This is the supported SPIRE-to-Vault auth path in the local demo because it matches the documented SPIRE federation-bundle and Vault SPIFFE JWT auth model.
+This is another supported SPIRE-to-Vault auth path in the local demo because it matches the documented SPIRE federation-bundle and Vault SPIFFE JWT auth model.
 
 ### Vault as SPIRE upstream authority
 
@@ -319,9 +349,9 @@ Bootstrap writes ephemeral material under `demo/runtime/`, including:
 - The JWT flow uses **Vault SPIFFE secrets** for JWT-SVID minting and downstream validation through discovery and JWKS.
 - The downstream JWT consumer validates the Vault-minted JWT locally, authorizes business claims, and returns masked relationship insights plus a next-best action.
 - The SPIRE setup uses a separate trust domain, `spire.hashibank.demo`, so Vault-native and SPIRE-issued identities do not publish conflicting trust bundles for the same domain.
-- The supported SPIRE-to-Vault auth path in this repo is **JWT-SVID to `auth/spire-jwt/`**.
-- The repo does not ship a SPIRE X.509-SVID-to-Vault auth demo because the clean bundle and root trust model did not authenticate successfully in this lab.
-- The only working X.509 workaround we found was to trust the SPIRE issuing intermediate directly, which we intentionally do not ship.
+- The supported SPIRE-to-Vault auth paths in this repo are **X.509-SVID to `auth/spiffe-x509/`** and **JWT-SVID to `auth/spire-jwt/`**.
+- The SPIRE X.509-SVID-to-Vault auth demo uses the `https_web_bundle` profile to fetch and trust the SPIRE federation bundle, demonstrating proper certificate chain validation.
+- Both SPIRE JWT-SVID and X.509-SVID authentication paths to Vault are supported and demonstrated.
 
 ## Tear down
 
