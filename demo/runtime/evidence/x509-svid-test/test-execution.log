@@ -1,0 +1,280 @@
+
+================================================================================
+STEP 1: Fetching X.509-SVID from SPIRE Agent
+================================================================================
+
+=== SPIRE X.509-SVID fetch ===
+Command: spire-agent api fetch x509 -socketPath /run/spire/agent/public/api.sock -output json
+
+{"crl":[],"federated_bundles":{},"svids":[{"bundle":"MIID1zCCAr+gAwIBAgIURUQ/D/lIc87JGfC4lVMPhC7PwbUwDQYJKoZIhvcNAQELBQAwKDEmMCQGA1UEAxMdSGFzaGlCYW5rIFNQSVJFIFVwc3RyZWFtIFJvb3QwHhcNMjYwNzIzMDAxMDU3WhcNMjcwNzIzMDAxMTI3WjAoMSYwJAYDVQQDEx1IYXNoaUJhbmsgU1BJUkUgVXBzdHJlYW0gUm9vdDCCASIwDQYJKoZIhvcNAQEBBQADggEPADCCAQoCggEBAMN/qnZP8fN6GdyHXTytgh5iJH+l0WyplCdAVzyNJhU1AX6QzjF73uMIWIxQstJW4l8Sztacz0xQc1MYoVPzfjHI/eG8BtxxmNPq/9L+toibJuyYw09KJcw3kcMD1C9aGzpshSdl1ikTeQCntOJ/cy/W8UK62JA3ItS28HRSAcQt/8AN2rCAkwHC1EAv9VBLYVN521Ca3tD12dfC2aMMv7lwa1vQOb7DYzw/WSedlels4FVsi0esdjV1yKOwjhKYuR6eYhp5kNLzkR4sm+gBF+TvDXlTVumsoL7SPWgEScxBrmsqsdMPrgaHy9o9ddpbCLDd4qeQCg3jX+NX4MLil5sCAwEAAaOB+DCB9TAOBgNVHQ8BAf8EBAMCAQYwDwYDVR0TAQH/BAUwAwEB/zAdBgNVHQ4EFgQUarTtBSM8InTAU/pDlcN8e0cEducwHwYDVR0jBBgwFoAUarTtBSM8InTAU/pDlcN8e0cEducwTQYIKwYBBQUHAQEEQTA/MD0GCCsGAQUFBzAChjFodHRwczovL3ZhdWx0LmRlbW8uaW50ZXJuYWw6MTgyMDAvdjEvc3BpcmUtcGtpL2NhMEMGA1UdHwQ8MDowOKA2oDSGMmh0dHBzOi8vdmF1bHQuZGVtby5pbnRlcm5hbDoxODIwMC92MS9zcGlyZS1wa2kvY3JsMA0GCSqGSIb3DQEBCwUAA4IBAQBS+EM8F65eU077mzUFZ9ceFunIzCYCCXtvDjidyHbMcp4DsrO63dQXAEwkdQ5fWn23dLCzGHOfov3d/26Puf7JC29GSDtGAgDDUdEbwo5Ki67a8qnljh/aby/x6rk4IOerAaPVjFAYgYFAz0meXbIcC3kZHN9x3olL85oWMe8T0ouukpALkEeS3lmm2Dbp0a4Py9LQHtJ3rl3WxPTYcJCvDz+/FdTfuPmWuZNR35Ej5Ow4CDUX4B0SP8r9YWFkYE0QTeNbGrKqUWYuZnFOBBTFXNc1t7JFcgx+/AlF3g4NHMSpZIBWdYDXXC4mruOxd2wp+quJpcRWSIq/I3+XIrvi","hint":"","spiffe_id":"spiffe://spire.hashibank.demo/workloads/vault-spire-client","x509_svid":"MIICMzCCAdigAwIBAgIQaaOE7+2QlK7/EY5i34drqjAKBggqhkjOPQQDAjBPMQswCQYDVQQGEwJVUzEPMA0GA1UEChMGU1BJRkZFMS8wLQYDVQQFEyY1NTc0NTM3NjM3NTg5ODY5NTAwODk4MDE2MDY0OTg1MTczMDQ4MjAeFw0yNjA3MjMwMDExMjdaFw0yNjA3MjMwMDI2MzdaMB0xCzAJBgNVBAYTAlVTMQ4wDAYDVQQKEwVTUElSRTBZMBMGByqGSM49AgEGCCqGSM49AwEHA0IABIclPkR31g7PFtF0CPyVqSl4n8jUTNrIBddn6mHRrwoH5kCBVQZ0tfGOJgrKeh0pLy9QBxQ3hcEgT/3vHBCcIWOjgccwgcQwDgYDVR0PAQH/BAQDAgOoMB0GA1UdJQQWMBQGCCsGAQUFBwMBBggrBgEFBQcDAjAMBgNVHRMBAf8EAjAAMB0GA1UdDgQWBBTvPS1+ZMXnIPU+EZj4hi5aoKiFATAfBgNVHSMEGDAWgBSwy+Ep9/J1axkeNKalf2rDiT5HZzBFBgNVHREEPjA8hjpzcGlmZmU6Ly9zcGlyZS5oYXNoaWJhbmsuZGVtby93b3JrbG9hZHMvdmF1bHQtc3BpcmUtY2xpZW50MAoGCCqGSM49BAMCA0kAMEYCIQDJoRJid+qtLcRutW7uiD8gnYnAxKQXX1jjbPVn8uJMVwIhAJruMFzEZ+26iLYsSy/PGZilXOHT9NO3hKtEInl8S9kZMIIDXzCCAkegAwIBAgIUbeUHEadF/NP9BXaiG/0oNABSnQYwDQYJKoZIhvcNAQELBQAwKDEmMCQGA1UEAxMdSGFzaGlCYW5rIFNQSVJFIFVwc3RyZWFtIFJvb3QwHhcNMjYwNzIzMDAxMDU4WhcNMjYwNzI0MDAxMTI4WjBPMQswCQYDVQQGEwJVUzEPMA0GA1UEChMGU1BJRkZFMS8wLQYDVQQFEyY1NTc0NTM3NjM3NTg5ODY5NTAwODk4MDE2MDY0OTg1MTczMDQ4MjBZMBMGByqGSM49AgEGCCqGSM49AwEHA0IABKFuAehuHRkHg/wKdwSm2y0a/2Z/SxO99DkzVvhqeiHsxdtmud7wzssUy0VSGCv+3AdWUb8XgjYazXjdnMBryhqjggEjMIIBHzAOBgNVHQ8BAf8EBAMCAQYwDwYDVR0TAQH/BAUwAwEB/zAdBgNVHQ4EFgQUsMvhKffydWsZHjSmpX9qw4k+R2cwHwYDVR0jBBgwFoAUarTtBSM8InTAU/pDlcN8e0cEducwTQYIKwYBBQUHAQEEQTA/MD0GCCsGAQUFBzAChjFodHRwczovL3ZhdWx0LmRlbW8uaW50ZXJuYWw6MTgyMDAvdjEvc3BpcmUtcGtpL2NhMCgGA1UdEQQhMB+GHXNwaWZmZTovL3NwaXJlLmhhc2hpYmFuay5kZW1vMEMGA1UdHwQ8MDowOKA2oDSGMmh0dHBzOi8vdmF1bHQuZGVtby5pbnRlcm5hbDoxODIwMC92MS9zcGlyZS1wa2kvY3JsMA0GCSqGSIb3DQEBCwUAA4IBAQDBP7S573eI5/LZmb7uganls+zPFarNTWrN+USccJudnajY9NT2wgUYO7j7dtjjB5w+t/2TtCroDuUMPRXZIv8AAaEWW06B7wbYLL3GOsTmPko6/HetLvrLYBDoX2MSMqziTAe6MU6i+hN6+g0RF/6wbMXYnL0xxKmjuK7OJ/91z8z/g/5zAPGKFGKTnyvHviUHLbaa/007jjlZT/RBAZOXJjunj+kbvI4FjTiB6c0cIIQHmPIuofW8ruJmEerhHClGTCT34rxOCugnhz1p8f1E9CwZB4FBu8mj4i5EV2ERQrmIG1TZ1a77GYg0VdRBqe4s1/RNutvG4K76+EWTdjO2","x509_svid_key":"MIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQguu3yxk5PEurCJaE63dK09SB/5LKicXTujMh7FfK6+tahRANCAASHJT5Ed9YOzxbRdAj8lakpeJ/I1EzayAXXZ+ph0a8KB+ZAgVUGdLXxjiYKynodKS8vUAcUN4XBIE/97xwQnCFj"}]}
+
+
+=== X.509-SVID certificate inspection ===
+Command: openssl x509 -in /workspace/demo/runtime/evidence/x509-svid-test/certificates/svid.pem -text -noout
+
+Certificate:
+    Data:
+        Version: 3 (0x2)
+        Serial Number:
+            69:a3:84:ef:ed:90:94:ae:ff:11:8e:62:df:87:6b:aa
+        Signature Algorithm: ecdsa-with-SHA256
+        Issuer: C=US, O=SPIFFE, serialNumber=55745376375898695008980160649851730482
+        Validity
+            Not Before: Jul 23 00:11:27 2026 GMT
+            Not After : Jul 23 00:26:37 2026 GMT
+        Subject: C=US, O=SPIRE
+        Subject Public Key Info:
+            Public Key Algorithm: id-ecPublicKey
+                Public-Key: (256 bit)
+                pub:
+                    04:87:25:3e:44:77:d6:0e:cf:16:d1:74:08:fc:95:
+                    a9:29:78:9f:c8:d4:4c:da:c8:05:d7:67:ea:61:d1:
+                    af:0a:07:e6:40:81:55:06:74:b5:f1:8e:26:0a:ca:
+                    7a:1d:29:2f:2f:50:07:14:37:85:c1:20:4f:fd:ef:
+                    1c:10:9c:21:63
+                ASN1 OID: prime256v1
+                NIST CURVE: P-256
+        X509v3 extensions:
+            X509v3 Key Usage: critical
+                Digital Signature, Key Encipherment, Key Agreement
+            X509v3 Extended Key Usage: 
+                TLS Web Server Authentication, TLS Web Client Authentication
+            X509v3 Basic Constraints: critical
+                CA:FALSE
+            X509v3 Subject Key Identifier: 
+                EF:3D:2D:7E:64:C5:E7:20:F5:3E:11:98:F8:86:2E:5A:A0:A8:85:01
+            X509v3 Authority Key Identifier: 
+                B0:CB:E1:29:F7:F2:75:6B:19:1E:34:A6:A5:7F:6A:C3:89:3E:47:67
+            X509v3 Subject Alternative Name: 
+                URI:spiffe://spire.hashibank.demo/workloads/vault-spire-client
+    Signature Algorithm: ecdsa-with-SHA256
+    Signature Value:
+        30:46:02:21:00:c9:a1:12:62:77:ea:ad:2d:c4:6e:b5:6e:ee:
+        88:3f:20:9d:89:c0:c4:a4:17:5f:58:e3:6c:f5:67:f2:e2:4c:
+        57:02:21:00:9a:ee:30:5c:c4:67:ed:ba:88:b6:2c:4b:2f:cf:
+        19:98:a5:5c:e1:d3:f4:d3:b7:84:ab:44:22:79:7c:4b:d9:19
+
+
+================================================================================
+STEP 2: Authenticating to Vault with X.509-SVID
+================================================================================
+
+=== Vault SPIFFE X.509 auth configuration ===
+
+$ vault read auth/spiffe-x509/config
+
+Key                                Value
+---                                -----
+cached_bundle_config_version       1
+cached_bundle_fetched_at           2026-07-23T00:11:31.690098051Z
+cached_bundle_refresh_hint         10m0s
+cached_bundle_sequence_number      1
+endpoint_root_ca_truststore_pem    -----BEGIN CERTIFICATE-----
+MIIFIzCCAwugAwIBAgIUW5UGCS3UW8lxjQ1HONj28+fk82owDQYJKoZIhvcNAQEL
+BQAwITEfMB0GA1UEAwwWSGFzaGlCYW5rIERlbW8gUm9vdCBDQTAeFw0yNjA2MjIw
+MDUxNDNaFw0yNzA2MjIwMDUxNDNaMCExHzAdBgNVBAMMFkhhc2hpQmFuayBEZW1v
+IFJvb3QgQ0EwggIiMA0GCSqGSIb3DQEBAQUAA4ICDwAwggIKAoICAQDOwx6o+g7N
+STqUxxNTof9r6zsiOYcNZivwkg4xDYUXByb3MvupbywtzoYiCWPoQ85SiyFxFjSK
+bQk5Yod1ynFkQb1VarwcleswflrBOd6M9MLJ7RpqWei65x4y3oY8ixEhY6nCdXwe
+2G/2bVOGPBPpGVCKaublP49NUAT7gQAx5CtO6JTXBDBNGeXmYBaSDNRdNbbc+As3
+USmE+hKG/cFt9s3Nfy4mxSh6K4wxwe3DVOegbAZnIrZaRGAMhwcwuvmPtK3JHCCx
+Vr1INpuKO0JPA6la4I/TNAYMMBHcToeVeE6I1WgvFNH/15H5gT86KxPACnOZni9v
+Z7yVydnBeDZBh6YkH2ovbnx6VX7ymltR4RiQ5w7Vy0KXBtWb1uXPMyYdjCqVtZVt
+0N0ZL2NNIUacVsSDgCiyV2BfvzwPp2TqUGBy3gVbhbkQNEfyZ57j+V2ZXCIeHHdz
+NaymW9sx3EAhGzGanT+89tseBErn+oeVX7ANQzuFsaZZog2jbXSWlFT9oIe8F5ht
+o5UCGgxvjhoWM6VMPUlnpq7XkmZRkofCqTvwXzwzN/MlKhRe673FYjSp5mRUv2hG
+qFOxkzsUkjIvD+fTGEedx1XHaQDVnE0D0bASBN55Kj7vJmswt2htd9apsJQH2FBY
+6+7VI8ANP5ddQF29ThqnPqydkJTGDEGFuQIDAQABo1MwUTAdBgNVHQ4EFgQUMRBV
+Sbq0HMWdKE+GfnnloJCkN5EwHwYDVR0jBBgwFoAUMRBVSbq0HMWdKE+GfnnloJCk
+N5EwDwYDVR0TAQH/BAUwAwEB/zANBgkqhkiG9w0BAQsFAAOCAgEACjFxXszxa98X
+cDmskZkPN56bMc4MuoMacyYT+hRJQdTWcTM+XG9hy9PqC4RNiZy+2h03FexX1L5k
+1danJt58e5pBgO4dOGXTozKRycJKZEne3bPqXIknS470W0yypSz7R0hDPPqxh+L8
+G7cVLpfU//Aj7/CG+uwNzR/lzPafdjoXI1NL6LKQ8gbEWDlicRqEwLVig7Jmk0C6
+dzK6MSXohjCaqFbNoUAzFSyV9peoMTjDd4R64yWQV3FrRdj70Wx35Bag2aONlnYh
+ZFXMIx3Rj+x4dHEkNLFb32Q/BA/576bwSwPa7BAE0l1B6xnpJe9krBaQXnnED1to
+9ZvOdB9rD0nii8MS9T+AONzVp/yJbALRQH1QbCNgiTGAtdC7RyTEbEiY/yNnWsBd
+oLp4jluqM+S5odRvTB4z35qlm4eeeGEdMGV06fHP0Njqv5gieakGIIVVb90pGIkv
+IRvd5i513HddzW0RuNbs/zC2sBmA/Rl+vApvv1AkYwGKoYUIW/spkLua50hI5a5F
+CKkkyrWt98ukbsbjM6Au5olbP/BxkWTlQzxVlrLCRVkmNrjx2Z8QK6PIBkRf2Bw/
+TNDfOweV97eNUqyuZH0kYl0Dgv1HPAkepwTz2zANUDxGrP9jMLlIEUCWmYRpI27x
+ryJUTD19MfDXKptefV1B6UOlSr1/g1U=
+-----END CERTIFICATE-----
+endpoint_url                       https://spire-server:8443
+profile                            https_web_bundle
+trust_domain                       spire.hashibank.demo
+version                            1{
+  "scenario": "spire-x509",
+  "command": "all",
+  "error": "Authentication failed with exit code 58"
+}
+
+
+=== Vault SPIFFE X.509 auth role ===
+
+$ vault read auth/spiffe-x509/role/vault-spire-x509-client
+
+Key                        Value
+---                        -----
+alias_metadata             map[]
+display_name               vault-spire-x509-client
+name                       vault-spire-x509-client
+token_bound_cidrs          []
+token_explicit_max_ttl     0s
+token_max_ttl              0s
+token_no_default_policy    false
+token_num_uses             0
+token_period               0s
+token_policies             [access-spire-demo]
+token_ttl                  0s
+token_type                 batch
+workload_id_patterns       [workloads/vault-spire-client]
+
+=== Vault SPIFFE X.509 login ===
+Command: curl -s --cacert /workspace/demo/config/tls/hashibank-root-ca.crt \
+  --cert /workspace/demo/runtime/evidence/x509-svid-test/certificates/svid.pem \
+  --key /workspace/demo/runtime/evidence/x509-svid-test/certificates/svid-key.pem \
+  -X POST \
+  -d '{"role": "vault-spire-x509-client"}' \
+  https://hashibank-vault:8200/v1/auth/spiffe-x509/login
+
+
+
+================================================================================
+STEP 1: Fetching X.509-SVID from SPIRE Agent
+================================================================================
+
+=== SPIRE X.509-SVID fetch ===
+Command: spire-agent api fetch x509 -socketPath /run/spire/agent/public/api.sock -output json
+
+{"crl":[],"federated_bundles":{},"svids":[{"bundle":"MIID1zCCAr+gAwIBAgIURUQ/D/lIc87JGfC4lVMPhC7PwbUwDQYJKoZIhvcNAQELBQAwKDEmMCQGA1UEAxMdSGFzaGlCYW5rIFNQSVJFIFVwc3RyZWFtIFJvb3QwHhcNMjYwNzIzMDAxMDU3WhcNMjcwNzIzMDAxMTI3WjAoMSYwJAYDVQQDEx1IYXNoaUJhbmsgU1BJUkUgVXBzdHJlYW0gUm9vdDCCASIwDQYJKoZIhvcNAQEBBQADggEPADCCAQoCggEBAMN/qnZP8fN6GdyHXTytgh5iJH+l0WyplCdAVzyNJhU1AX6QzjF73uMIWIxQstJW4l8Sztacz0xQc1MYoVPzfjHI/eG8BtxxmNPq/9L+toibJuyYw09KJcw3kcMD1C9aGzpshSdl1ikTeQCntOJ/cy/W8UK62JA3ItS28HRSAcQt/8AN2rCAkwHC1EAv9VBLYVN521Ca3tD12dfC2aMMv7lwa1vQOb7DYzw/WSedlels4FVsi0esdjV1yKOwjhKYuR6eYhp5kNLzkR4sm+gBF+TvDXlTVumsoL7SPWgEScxBrmsqsdMPrgaHy9o9ddpbCLDd4qeQCg3jX+NX4MLil5sCAwEAAaOB+DCB9TAOBgNVHQ8BAf8EBAMCAQYwDwYDVR0TAQH/BAUwAwEB/zAdBgNVHQ4EFgQUarTtBSM8InTAU/pDlcN8e0cEducwHwYDVR0jBBgwFoAUarTtBSM8InTAU/pDlcN8e0cEducwTQYIKwYBBQUHAQEEQTA/MD0GCCsGAQUFBzAChjFodHRwczovL3ZhdWx0LmRlbW8uaW50ZXJuYWw6MTgyMDAvdjEvc3BpcmUtcGtpL2NhMEMGA1UdHwQ8MDowOKA2oDSGMmh0dHBzOi8vdmF1bHQuZGVtby5pbnRlcm5hbDoxODIwMC92MS9zcGlyZS1wa2kvY3JsMA0GCSqGSIb3DQEBCwUAA4IBAQBS+EM8F65eU077mzUFZ9ceFunIzCYCCXtvDjidyHbMcp4DsrO63dQXAEwkdQ5fWn23dLCzGHOfov3d/26Puf7JC29GSDtGAgDDUdEbwo5Ki67a8qnljh/aby/x6rk4IOerAaPVjFAYgYFAz0meXbIcC3kZHN9x3olL85oWMe8T0ouukpALkEeS3lmm2Dbp0a4Py9LQHtJ3rl3WxPTYcJCvDz+/FdTfuPmWuZNR35Ej5Ow4CDUX4B0SP8r9YWFkYE0QTeNbGrKqUWYuZnFOBBTFXNc1t7JFcgx+/AlF3g4NHMSpZIBWdYDXXC4mruOxd2wp+quJpcRWSIq/I3+XIrvi","hint":"","spiffe_id":"spiffe://spire.hashibank.demo/workloads/vault-spire-client","x509_svid":"MIICMzCCAdigAwIBAgIQaaOE7+2QlK7/EY5i34drqjAKBggqhkjOPQQDAjBPMQswCQYDVQQGEwJVUzEPMA0GA1UEChMGU1BJRkZFMS8wLQYDVQQFEyY1NTc0NTM3NjM3NTg5ODY5NTAwODk4MDE2MDY0OTg1MTczMDQ4MjAeFw0yNjA3MjMwMDExMjdaFw0yNjA3MjMwMDI2MzdaMB0xCzAJBgNVBAYTAlVTMQ4wDAYDVQQKEwVTUElSRTBZMBMGByqGSM49AgEGCCqGSM49AwEHA0IABIclPkR31g7PFtF0CPyVqSl4n8jUTNrIBddn6mHRrwoH5kCBVQZ0tfGOJgrKeh0pLy9QBxQ3hcEgT/3vHBCcIWOjgccwgcQwDgYDVR0PAQH/BAQDAgOoMB0GA1UdJQQWMBQGCCsGAQUFBwMBBggrBgEFBQcDAjAMBgNVHRMBAf8EAjAAMB0GA1UdDgQWBBTvPS1+ZMXnIPU+EZj4hi5aoKiFATAfBgNVHSMEGDAWgBSwy+Ep9/J1axkeNKalf2rDiT5HZzBFBgNVHREEPjA8hjpzcGlmZmU6Ly9zcGlyZS5oYXNoaWJhbmsuZGVtby93b3JrbG9hZHMvdmF1bHQtc3BpcmUtY2xpZW50MAoGCCqGSM49BAMCA0kAMEYCIQDJoRJid+qtLcRutW7uiD8gnYnAxKQXX1jjbPVn8uJMVwIhAJruMFzEZ+26iLYsSy/PGZilXOHT9NO3hKtEInl8S9kZMIIDXzCCAkegAwIBAgIUbeUHEadF/NP9BXaiG/0oNABSnQYwDQYJKoZIhvcNAQELBQAwKDEmMCQGA1UEAxMdSGFzaGlCYW5rIFNQSVJFIFVwc3RyZWFtIFJvb3QwHhcNMjYwNzIzMDAxMDU4WhcNMjYwNzI0MDAxMTI4WjBPMQswCQYDVQQGEwJVUzEPMA0GA1UEChMGU1BJRkZFMS8wLQYDVQQFEyY1NTc0NTM3NjM3NTg5ODY5NTAwODk4MDE2MDY0OTg1MTczMDQ4MjBZMBMGByqGSM49AgEGCCqGSM49AwEHA0IABKFuAehuHRkHg/wKdwSm2y0a/2Z/SxO99DkzVvhqeiHsxdtmud7wzssUy0VSGCv+3AdWUb8XgjYazXjdnMBryhqjggEjMIIBHzAOBgNVHQ8BAf8EBAMCAQYwDwYDVR0TAQH/BAUwAwEB/zAdBgNVHQ4EFgQUsMvhKffydWsZHjSmpX9qw4k+R2cwHwYDVR0jBBgwFoAUarTtBSM8InTAU/pDlcN8e0cEducwTQYIKwYBBQUHAQEEQTA/MD0GCCsGAQUFBzAChjFodHRwczovL3ZhdWx0LmRlbW8uaW50ZXJuYWw6MTgyMDAvdjEvc3BpcmUtcGtpL2NhMCgGA1UdEQQhMB+GHXNwaWZmZTovL3NwaXJlLmhhc2hpYmFuay5kZW1vMEMGA1UdHwQ8MDowOKA2oDSGMmh0dHBzOi8vdmF1bHQuZGVtby5pbnRlcm5hbDoxODIwMC92MS9zcGlyZS1wa2kvY3JsMA0GCSqGSIb3DQEBCwUAA4IBAQDBP7S573eI5/LZmb7uganls+zPFarNTWrN+USccJudnajY9NT2wgUYO7j7dtjjB5w+t/2TtCroDuUMPRXZIv8AAaEWW06B7wbYLL3GOsTmPko6/HetLvrLYBDoX2MSMqziTAe6MU6i+hN6+g0RF/6wbMXYnL0xxKmjuK7OJ/91z8z/g/5zAPGKFGKTnyvHviUHLbaa/007jjlZT/RBAZOXJjunj+kbvI4FjTiB6c0cIIQHmPIuofW8ruJmEerhHClGTCT34rxOCugnhz1p8f1E9CwZB4FBu8mj4i5EV2ERQrmIG1TZ1a77GYg0VdRBqe4s1/RNutvG4K76+EWTdjO2","x509_svid_key":"MIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQguu3yxk5PEurCJaE63dK09SB/5LKicXTujMh7FfK6+tahRANCAASHJT5Ed9YOzxbRdAj8lakpeJ/I1EzayAXXZ+ph0a8KB+ZAgVUGdLXxjiYKynodKS8vUAcUN4XBIE/97xwQnCFj"}]}
+
+
+=== X.509-SVID certificate inspection ===
+Command: openssl x509 -in /workspace/demo/runtime/evidence/x509-svid-test/certificates/svid.pem -text -noout
+
+Certificate:
+    Data:
+        Version: 3 (0x2)
+        Serial Number:
+            69:a3:84:ef:ed:90:94:ae:ff:11:8e:62:df:87:6b:aa
+        Signature Algorithm: ecdsa-with-SHA256
+        Issuer: C=US, O=SPIFFE, serialNumber=55745376375898695008980160649851730482
+        Validity
+            Not Before: Jul 23 00:11:27 2026 GMT
+            Not After : Jul 23 00:26:37 2026 GMT
+        Subject: C=US, O=SPIRE
+        Subject Public Key Info:
+            Public Key Algorithm: id-ecPublicKey
+                Public-Key: (256 bit)
+                pub:
+                    04:87:25:3e:44:77:d6:0e:cf:16:d1:74:08:fc:95:
+                    a9:29:78:9f:c8:d4:4c:da:c8:05:d7:67:ea:61:d1:
+                    af:0a:07:e6:40:81:55:06:74:b5:f1:8e:26:0a:ca:
+                    7a:1d:29:2f:2f:50:07:14:37:85:c1:20:4f:fd:ef:
+                    1c:10:9c:21:63
+                ASN1 OID: prime256v1
+                NIST CURVE: P-256
+        X509v3 extensions:
+            X509v3 Key Usage: critical
+                Digital Signature, Key Encipherment, Key Agreement
+            X509v3 Extended Key Usage: 
+                TLS Web Server Authentication, TLS Web Client Authentication
+            X509v3 Basic Constraints: critical
+                CA:FALSE
+            X509v3 Subject Key Identifier: 
+                EF:3D:2D:7E:64:C5:E7:20:F5:3E:11:98:F8:86:2E:5A:A0:A8:85:01
+            X509v3 Authority Key Identifier: 
+                B0:CB:E1:29:F7:F2:75:6B:19:1E:34:A6:A5:7F:6A:C3:89:3E:47:67
+            X509v3 Subject Alternative Name: 
+                URI:spiffe://spire.hashibank.demo/workloads/vault-spire-client
+    Signature Algorithm: ecdsa-with-SHA256
+    Signature Value:
+        30:46:02:21:00:c9:a1:12:62:77:ea:ad:2d:c4:6e:b5:6e:ee:
+        88:3f:20:9d:89:c0:c4:a4:17:5f:58:e3:6c:f5:67:f2:e2:4c:
+        57:02:21:00:9a:ee:30:5c:c4:67:ed:ba:88:b6:2c:4b:2f:cf:
+        19:98:a5:5c:e1:d3:f4:d3:b7:84:ab:44:22:79:7c:4b:d9:19
+
+
+================================================================================
+STEP 2: Authenticating to Vault with X.509-SVID
+================================================================================
+
+=== Vault SPIFFE X.509 auth configuration ===
+
+$ vault read auth/spiffe-x509/config
+
+Key                                Value
+---                                -----
+cached_bundle_config_version       1
+cached_bundle_fetched_at           2026-07-23T00:11:31.690098051Z
+cached_bundle_refresh_hint         10m0s
+cached_bundle_sequence_number      1
+endpoint_root_ca_truststore_pem    -----BEGIN CERTIFICATE-----
+MIIFIzCCAwugAwIBAgIUW5UGCS3UW8lxjQ1HONj28+fk82owDQYJKoZIhvcNAQEL
+BQAwITEfMB0GA1UEAwwWSGFzaGlCYW5rIERlbW8gUm9vdCBDQTAeFw0yNjA2MjIw
+MDUxNDNaFw0yNzA2MjIwMDUxNDNaMCExHzAdBgNVBAMMFkhhc2hpQmFuayBEZW1v
+IFJvb3QgQ0EwggIiMA0GCSqGSIb3DQEBAQUAA4ICDwAwggIKAoICAQDOwx6o+g7N
+STqUxxNTof9r6zsiOYcNZivwkg4xDYUXByb3MvupbywtzoYiCWPoQ85SiyFxFjSK
+bQk5Yod1ynFkQb1VarwcleswflrBOd6M9MLJ7RpqWei65x4y3oY8ixEhY6nCdXwe
+2G/2bVOGPBPpGVCKaublP49NUAT7gQAx5CtO6JTXBDBNGeXmYBaSDNRdNbbc+As3
+USmE+hKG/cFt9s3Nfy4mxSh6K4wxwe3DVOegbAZnIrZaRGAMhwcwuvmPtK3JHCCx
+Vr1INpuKO0JPA6la4I/TNAYMMBHcToeVeE6I1WgvFNH/15H5gT86KxPACnOZni9v
+Z7yVydnBeDZBh6YkH2ovbnx6VX7ymltR4RiQ5w7Vy0KXBtWb1uXPMyYdjCqVtZVt
+0N0ZL2NNIUacVsSDgCiyV2BfvzwPp2TqUGBy3gVbhbkQNEfyZ57j+V2ZXCIeHHdz
+NaymW9sx3EAhGzGanT+89tseBErn+oeVX7ANQzuFsaZZog2jbXSWlFT9oIe8F5ht
+o5UCGgxvjhoWM6VMPUlnpq7XkmZRkofCqTvwXzwzN/MlKhRe673FYjSp5mRUv2hG
+qFOxkzsUkjIvD+fTGEedx1XHaQDVnE0D0bASBN55Kj7vJmswt2htd9apsJQH2FBY
+6+7VI8ANP5ddQF29ThqnPqydkJTGDEGFuQIDAQABo1MwUTAdBgNVHQ4EFgQUMRBV
+Sbq0HMWdKE+GfnnloJCkN5EwHwYDVR0jBBgwFoAUMRBVSbq0HMWdKE+GfnnloJCk
+N5EwDwYDVR0TAQH/BAUwAwEB/zANBgkqhkiG9w0BAQsFAAOCAgEACjFxXszxa98X
+cDmskZkPN56bMc4MuoMacyYT+hRJQdTWcTM+XG9hy9PqC4RNiZy+2h03FexX1L5k
+1danJt58e5pBgO4dOGXTozKRycJKZEne3bPqXIknS470W0yypSz7R0hDPPqxh+L8
+G7cVLpfU//Aj7/CG+uwNzR/lzPafdjoXI1NL6LKQ8gbEWDlicRqEwLVig7Jmk0C6
+dzK6MSXohjCaqFbNoUAzFSyV9peoMTjDd4R64yWQV3FrRdj70Wx35Bag2aONlnYh
+ZFXMIx3Rj+x4dHEkNLFb32Q/BA/576bwSwPa7BAE0l1B6xnpJe9krBaQXnnED1to
+9ZvOdB9rD0nii8MS9T+AONzVp/yJbALRQH1QbCNgiTGAtdC7RyTEbEiY/yNnWsBd
+oLp4jluqM+S5odRvTB4z35qlm4eeeGEdMGV06fHP0Njqv5gieakGIIVVb90pGIkv
+IRvd5i513HddzW0RuNbs/zC2sBmA/Rl+vApvv1AkYwGKoYUIW/spkLua50hI5a5F
+CKkkyrWt98ukbsbjM6Au5olbP/BxkWTlQzxVlrLCRVkmNrjx2Z8QK6PIBkRf2Bw/
+TNDfOweV97eNUqyuZH0kYl0Dgv1HPAkepwTz2zANUDxGrP9jMLlIEUCWmYRpI27x
+ryJUTD19MfDXKptefV1B6UOlSr1/g1U=
+-----END CERTIFICATE-----
+endpoint_url                       https://spire-server:8443
+profile                            https_web_bundle
+trust_domain                       spire.hashibank.demo
+version                            1{
+  "scenario": "spire-x509",
+  "command": "all",
+  "error": "Authentication failed with exit code 58"
+}
+
+
+=== Vault SPIFFE X.509 auth role ===
+
+$ vault read auth/spiffe-x509/role/vault-spire-x509-client
+
+Key                        Value
+---                        -----
+alias_metadata             map[]
+display_name               vault-spire-x509-client
+name                       vault-spire-x509-client
+token_bound_cidrs          []
+token_explicit_max_ttl     0s
+token_max_ttl              0s
+token_no_default_policy    false
+token_num_uses             0
+token_period               0s
+token_policies             [access-spire-demo]
+token_ttl                  0s
+token_type                 batch
+workload_id_patterns       [workloads/vault-spire-client]
+
+=== Vault SPIFFE X.509 login ===
+Command: curl -s --cacert /workspace/demo/config/tls/hashibank-root-ca.crt \
+  --cert /workspace/demo/runtime/evidence/x509-svid-test/certificates/svid-leaf.pem \
+  --key /workspace/demo/runtime/evidence/x509-svid-test/certificates/svid-key.pem \
+  -X POST \
+  -d '{"role": "vault-spire-x509-client"}' \
+  https://hashibank-vault:8200/v1/auth/spiffe-x509/login
+
+
