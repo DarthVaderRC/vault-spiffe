@@ -60,15 +60,15 @@ Run the following commands from `demo/` unless noted otherwise.
 The Compose file defaults to:
 
 ```text
-hashicorp/vault-enterprise:2.1.0-beta1-ent
+hashicorp/vault-enterprise:2.2.2-ent
 ```
 
-> **Note:** X.509-SVID authentication with SPIRE bundle trust requires Vault Enterprise 2.1.0-beta1 or later.
+> **Note:** X.509-SVID authentication with SPIRE bundle trust needs Vault Enterprise 2.1.0 or later. The demo pins 2.2.2, which also adds Vault Agent SPIFFE auto-auth (2.2.1) and the TPM auth method (2.2.0).
 
 Override the image with:
 
 ```bash
-export VAULT_ENTERPRISE_IMAGE=hashicorp/vault-enterprise:2.1.0-beta1-ent
+export VAULT_ENTERPRISE_IMAGE=hashicorp/vault-enterprise:2.2.2-ent
 ```
 
 Default host ports:
@@ -248,7 +248,7 @@ This flow shows:
 - The resulting Postgres query against `fraud_alerts`
 - The prepared `hashibank-fraud-web` page that renders the queried rows
 
-This demonstrates the supported SPIRE-to-Vault X.509 auth path using federation bundle trust, which was enabled in Vault Enterprise 2.1.0-beta1.
+This demonstrates the supported SPIRE-to-Vault X.509 auth path using federation bundle trust, which needs Vault Enterprise 2.1.0 or later.
 
 ### SPIRE JWT-SVID to Vault auth and dynamic DB access
 
@@ -362,7 +362,7 @@ Bootstrap writes ephemeral material under `demo/runtime/`, including:
 ## Troubleshooting
 
 - If a local port is already in use, override the host port environment variables before bootstrapping.
-- If the pinned Enterprise image tag does not start with your license, set `VAULT_ENTERPRISE_IMAGE` to another compatible Enterprise 2.0 tag and rerun bootstrap.
+- If the pinned Enterprise image tag does not start with your license, set `VAULT_ENTERPRISE_IMAGE` to another Enterprise 2.2.x tag and rerun bootstrap.
 - If a SPIRE demo script reports that the overlay is not bootstrapped, run `./scripts/bootstrap.sh spire` first.
 
 ## Resources

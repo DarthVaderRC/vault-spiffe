@@ -23,7 +23,7 @@ Vault Enterprise 2.1.0-beta1 introduces support for X.509-SVID authentication us
 
 Before migrating, ensure you have:
 
-- **Vault Enterprise 2.1.0-beta1 or later**
+- **Vault Enterprise 2.1.0 or later (the demo pins 2.2.2)**
 - SPIRE Server with federation bundle endpoint enabled
 - Existing SPIRE workload registrations
 - Network connectivity from Vault to SPIRE bundle endpoint
@@ -32,17 +32,17 @@ Before migrating, ensure you have:
 
 ### Step 1: Update Vault Version
 
-Update your Vault Enterprise image to 2.1.0-beta1 or later:
+Update your Vault Enterprise image to 2.2.2 (2.1.0 is the minimum):
 
 ```bash
-export VAULT_ENTERPRISE_IMAGE=hashicorp/vault-enterprise:2.1.0-beta1-ent
+export VAULT_ENTERPRISE_IMAGE=hashicorp/vault-enterprise:2.2.2-ent
 ```
 
 For Docker Compose:
 ```yaml
 services:
   vault:
-    image: hashicorp/vault-enterprise:2.1.0-beta1-ent
+    image: hashicorp/vault-enterprise:2.2.2-ent
 ```
 
 ### Step 2: Verify SPIRE Bundle Endpoint
@@ -197,7 +197,7 @@ Both authentication methods are now supported. Choose based on your use case:
 **1. Check Vault Version**
 ```bash
 vault version
-# Must be 2.1.0-beta1 or later
+# Must be 2.1.0 or later
 ```
 
 **2. Verify Bundle Endpoint Accessibility**
@@ -322,9 +322,9 @@ For issues or questions:
 
 ## Summary
 
-X.509-SVID authentication with SPIRE bundle trust is now production-ready in Vault Enterprise 2.1.0-beta1. The migration is straightforward:
+X.509-SVID authentication with SPIRE bundle trust is available from Vault Enterprise 2.1.0. The migration is straightforward:
 
-1. ✅ Update to Vault Enterprise 2.1.0-beta1+
+1. ✅ Update to Vault Enterprise 2.1.0 or later (demo pins 2.2.2)
 2. ✅ Enable `auth/spiffe-x509` mount
 3. ✅ Configure with `profile=https_web_bundle`
 4. ✅ Create roles with workload ID patterns

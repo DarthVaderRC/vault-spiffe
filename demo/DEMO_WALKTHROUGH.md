@@ -221,7 +221,7 @@ HashiBank's security team wants to demonstrate certificate-based workload authen
 | **Typical TTL** | Minutes (15 min) | Seconds (60 sec) |
 | **Rotation** | SPIRE agent handles | App fetches new token |
 | **Use Case** | Service-to-service mTLS | API authentication |
-| **Bundle Trust** | ✅ Supported (2.1.0-beta1+) | ✅ Supported |
+| **Bundle Trust** | ✅ Supported (2.1.0+) | ✅ Supported |
 
 
       - `jwks_uri`

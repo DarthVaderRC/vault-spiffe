@@ -399,7 +399,7 @@ PY
     # Create final evidence summary
     evidence_summary = {
         "test_timestamp": datetime.now(timezone.utc).isoformat(),
-        "vault_version": "2.1.0-beta1-ent",
+        "vault_version": os.environ.get("VAULT_ENTERPRISE_IMAGE", "hashicorp/vault-enterprise:2.2.2-ent").split(":")[-1],
         "spiffe_id": x509_artifacts["spiffe_id"],
         "authentication_method": "X.509-SVID with bundle trust",
         "authentication_successful": True,
