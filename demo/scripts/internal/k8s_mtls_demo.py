@@ -19,6 +19,7 @@ from hashibank_demo.transcript import (
     print_json,
     print_reset,
     print_status,
+    redact_secrets,
     run_captured,
     run_text_command,
     run_vault_command,
@@ -61,9 +62,14 @@ VAULT_ROOT_ENV = {
 }
 
 
-def _kubectl_json(title: str, command: str) -> dict:
-    output = run_text_command(title, command)
-    return json.loads(output)
+def _kubectl_json(title: str, command: str, *, shown: str | None = None) -> dict:
+    """Run command, then print its JSON with tokens and keys redacted.
+
+    shown replaces the displayed command when the real one embeds a token.
+    """
+    data = json.loads(run_captured(command))
+    print_json(title, redact_secrets(data), command=shown or command)
+    return data
 
 
 def kubernetes_login_step(state: dict) -> dict:
@@ -119,8 +125,7 @@ def issue_certificate_step(state: dict) -> dict:
         token=root_token,
     )
 
-    issue_data = _kubectl_json(
-        "Payments frontend certificate issue response",
+    issue_command = (
         f"""kubectl exec -n {KUBERNETES_NAMESPACE} {POD_NAME} -- bash -lc '
 mkdir -p /tmp/hashibank-demo
 payload=$(jq -nc \\
@@ -138,7 +143,12 @@ response=$(curl --silent --show-error --fail \\
 printf "%s" "$response" | jq -r ".data.certificate" > {POD_CERT_FILE}
 printf "%s" "$response" | jq -r ".data.private_key" > {POD_KEY_FILE}
 printf "%s" "$response" | jq -c .
-'""",
+'"""
+    )
+    issue_data = _kubectl_json(
+        "Payments frontend certificate issue response",
+        issue_command,
+        shown=issue_command.replace(issuer_token, "$VAULT_TOKEN"),
     )
 
     run_text_command(

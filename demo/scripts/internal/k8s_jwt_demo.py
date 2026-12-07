@@ -19,6 +19,7 @@ from hashibank_demo.transcript import (
     print_json,
     print_reset,
     print_status,
+    redact_secrets,
     run_captured,
     run_vault_command,
 )
@@ -81,7 +82,7 @@ curl --silent --show-error --fail \
     )
     print_json(
         "Assistant Kubernetes auth login",
-        login_data,
+        redact_secrets(login_data),
         command=login_command,
     )
 

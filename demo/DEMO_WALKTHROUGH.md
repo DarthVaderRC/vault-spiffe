@@ -35,6 +35,22 @@ Review output shows:
    - PKI and SPIFFE issuer roles
    - demo namespace service accounts, pods, and services
 
+## SPIRE integration session (scenarios A to E)
+
+For an audience evaluating SPIFFE and SPIRE with Vault, run the SPIRE-in-Kubernetes scenarios instead of the order below. Bootstrap with `./scripts/bootstrap.sh` and then `./scripts/bootstrap.sh spire-k8s`, and follow [runbooks/spire-integration.md](./runbooks/spire-integration.md) for the step tables and talk track.
+
+1. **A. Attestation to access** (`demo-spire-k8s-x509.sh`): SPIRE attests a pod, the X.509-SVID chains to the Vault root, Vault turns it into a dynamic Postgres login.
+2. **B. No app code** (`demo-spire-k8s-agent.sh`): spiffe-helper and Vault Agent SPIFFE auto-auth as sidecars; everything rotates, the app does not notice.
+3. **C. Vault-minted JWT-SVID** (`demo-k8s-jwt.sh`): the Vault-only path for teams without SPIRE.
+4. **E. Vault PKI X.509-SVID** (`demo-k8s-mtls.sh`): mTLS with Vault-issued SVIDs, then rotation with one entity.
+5. **D. Identities and entities at scale** (`demo-identity-at-scale.sh`): X.509 patterns and entity count, SPIFFE ID design, duplicate entities, templated policy and groups, lifecycle.
+
+Key points to land across the session:
+
+- SPIRE answers which workload this is. Vault decides what it may do and brokers the access.
+- Vault can be SPIRE's root of trust, so existing PKI governance covers SPIRE. SPIRE server logs in with Kubernetes auth: no static Vault token.
+- Entities come from logins, not certificates. SPIFFE ID design and onboarding decide how many there are.
+
 ## Demo order
 
 Run the scenarios in this order:

@@ -111,6 +111,25 @@ def run_captured(command: str, *, env: dict[str, str] | None = None) -> str:
     return _run_shell(_prepare_command(command), env=env)
 
 
+SECRET_FIELDS = frozenset({"client_token", "accessor", "private_key", "password", "secret_id"})
+
+
+def redact_secrets(data: Any) -> Any:
+    """Return a copy of data with token, key and password values replaced.
+
+    Used for anything shown on screen or recorded, so no usable credential
+    ends up in a transcript or a video.
+    """
+    if isinstance(data, dict):
+        return {
+            key: "(redacted)" if key in SECRET_FIELDS and value else redact_secrets(value)
+            for key, value in data.items()
+        }
+    if isinstance(data, list):
+        return [redact_secrets(item) for item in data]
+    return data
+
+
 def print_json(title: str, data: Any, *, command: str | None = None) -> None:
     """Print a heading, an optional clean command line, and pretty JSON.
 

@@ -2,9 +2,9 @@
 
 # SPIFFE with HashiCorp Vault Demo
 
-This repository contains a runnable local HashiBank demo that shows how **HashiCorp Vault** can act as a control plane for SPIFFE-aligned workload identity. The recommended path pairs a single Vault Enterprise cluster in Docker Compose with a local `kind` overlay for Kubernetes-authenticated workloads, plus an optional SPIRE overlay for integration testing. The lab requires **Vault Enterprise** because the SPIFFE auth and SPIFFE secrets engine features used here are Enterprise features.
+This repository contains a runnable local HashiBank demo that shows how **HashiCorp Vault** can act as a control plane for SPIFFE-aligned workload identity. It pairs a single Vault Enterprise cluster in Docker Compose with a local `kind` cluster for Kubernetes workloads. SPIRE runs inside that cluster with Vault as its upstream root, and a Docker Compose SPIRE overlay is kept as a fallback. The lab requires **Vault Enterprise** because the SPIFFE auth and SPIFFE secrets engine features used here are Enterprise features.
 
-For a presenter-oriented talk track, use [demo/DEMO_WALKTHROUGH.md](./demo/DEMO_WALKTHROUGH.md).
+For a presenter-oriented talk track, use [demo/DEMO_WALKTHROUGH.md](./demo/DEMO_WALKTHROUGH.md). For the SPIRE integration session (scenarios A to E, about 24 minutes), use [demo/runbooks/spire-integration.md](./demo/runbooks/spire-integration.md).
 
 For a GitHub Pages-ready architecture guide, open [docs/index.html](./docs/index.html).
 
@@ -12,20 +12,27 @@ For a GitHub Pages-ready architecture guide, open [docs/index.html](./docs/index
 
 > **Note:** The first two sub-use cases use different identity artifacts on purpose. The Kubernetes mTLS path uses a PKI-issued X.509 certificate with a SPIFFE URI SAN because the destination protocol is mTLS. The Kubernetes JWT path uses a Vault-minted JWT-SVID because the destination is a downstream verifier using discovery and JWKS. This is protocol fit in the demo, not a blanket recommendation that every workload should prefer one over the other.
 
-1. **Vault-native workload identity patterns** *(recommended path)*
+1. **SPIRE in Kubernetes with Vault** *(SPIRE integration path)*
+   - SPIRE server and agent inside `kind`: `k8s_psat` node attestation and the `k8s` workload attestor
+   - Vault PKI (`spire-pki`) as SPIRE's upstream root; SPIRE server logs in to Vault with Kubernetes auth, not a static token
+   - One Vault SPIFFE auth mount (`auth/spire`) that accepts X.509-SVIDs and JWT-SVIDs from SPIRE
+   - **Scenario A:** attestation, X.509-SVID, trust chain to the Vault root, mTLS login, dynamic Postgres credentials
+   - **Scenario B:** spiffe-helper and Vault Agent SPIFFE auto-auth as sidecars, so the app has no Vault or SPIFFE code
+   - **Scenario D:** managing identities and entities at scale: X.509 patterns and entity count, SPIFFE ID design, duplicate entities, templated policy and groups, lifecycle and cleanup
+1. **Vault-native workload identity patterns** *(no SPIRE)*
    - Local `kind` cluster with real service account tokens
    - Vault `auth/kubernetes` as the initial trust source
-   - **Sub-use case A1:** Kubernetes auth -> Vault-issued X.509 identities for `payments-api` and `mtls-backend` -> zero-trust mTLS -> payment settlement status
-   - **Sub-use case A2:** Kubernetes auth -> JWT-SVID minting with business metadata -> discovery and JWKS retrieval -> claim-authorized relationship insights API -> next-best action
-1. **SPIRE X.509-SVID to Vault auth and DB brokering** *(optional)*
+   - **Sub-use case A1 (scenario E):** Kubernetes auth -> Vault-issued X.509 identities for `payments-api` and `mtls-backend` -> zero-trust mTLS -> payment settlement status -> certificate rotation with one entity
+   - **Sub-use case A2 (scenario C):** Kubernetes auth -> JWT-SVID minting with business metadata -> discovery and JWKS retrieval -> claim-authorized relationship insights API -> next-best action
+1. **SPIRE X.509-SVID to Vault auth and DB brokering** *(Docker Compose fallback)*
    - SPIRE agent fetch of an X.509-SVID for `spiffe://spire.hashibank.demo/workloads/vault-spire-client`
    - Vault SPIFFE X.509 auth configured from the SPIRE federation bundle
    - Dynamic Postgres credentials and a fraud-alerts query proving the returned Vault token is policy-scoped
-1. **SPIRE JWT-SVID to Vault auth and DB brokering** *(optional)*
+1. **SPIRE JWT-SVID to Vault auth and DB brokering** *(Docker Compose fallback)*
    - SPIRE agent fetch of a JWT-SVID for `spiffe://spire.hashibank.demo/workloads/vault-spire-client`
    - Vault SPIFFE JWT auth configured from the SPIRE federation bundle
    - Dynamic Postgres credentials and a fraud-alerts query proving the returned Vault token is policy-scoped
-1. **Vault as SPIRE upstream authority** *(optional)*
+1. **Vault as SPIRE upstream authority** *(Docker Compose fallback)*
    - Vault PKI root exposed at `spire-pki/`
    - SPIRE server configured with `upstreamauthority_vault`
    - SPIRE workload SVID chain validated back to the Vault-managed root
@@ -44,6 +51,9 @@ An obvious follow-on pattern is exchanging a Vault-minted JWT-SVID for cloud cre
 | `README.md` | Repository overview, setup, and operator runbook |
 | `docs/` | GitHub Pages-ready architecture site, living spec, and local publishing notes |
 | `demo/DEMO_WALKTHROUGH.md` | Live-demo talk track and highlight cues |
+| `demo/runbooks/` | Per-session runbooks with pre-flight, live-run tables and backup plans |
+| `demo/recordings/` | VHS tapes for the fallback videos in `media/`; regenerate with `generate_tapes.py`, record with `record.sh` (needs `brew install vhs`) |
+| `demo/kind/manifests/spire/` | SPIRE server and agent for the kind cluster (kustomize) |
 | `demo/` | Docker Compose lab, kind overlay assets, bootstrap scripts, Python scenario runners, and demo apps |
 
 ## Prerequisites
@@ -77,7 +87,9 @@ Default host ports:
 hashibank-vault  -> https://localhost:18200
 kind API         -> https://127.0.0.1:16443
 perf replica     -> https://localhost:19200 (optional workflow)
-spire bundle     -> https://localhost:18443 (optional SPIRE overlay)
+spire bundle     -> https://localhost:18444 (SPIRE in kind, via NodePort 30843)
+spire bundle     -> https://localhost:18443 (Docker Compose SPIRE fallback)
+postgres         -> 127.0.0.1:15432 (loopback only, reached by pods through host.docker.internal)
 ```
 
 Override the host ports with:
@@ -86,7 +98,10 @@ Override the host ports with:
 export HASHIBANK_VAULT_HOST_PORT=18200
 export HASHIBANK_VAULT_PERF_HOST_PORT=19200
 export SPIRE_BUNDLE_ENDPOINT_HOST_PORT=18443
+export HASHIBANK_POSTGRES_HOST_PORT=15432
 ```
+
+The kind bundle port (18444) is fixed in `demo/kind/kind-config.yaml` because kind publishes ports only when it creates the cluster.
 
 ## Bootstrapping
 
@@ -126,9 +141,34 @@ The review output is split into logical sections and pauses until you press `n`.
 - PKI and SPIFFE issuer roles used by the Kubernetes workloads
 - demo namespace service accounts, pods, and services
 
-## Bootstrapping the SPIRE extension
+## Bootstrapping SPIRE in Kubernetes
 
-Bootstrap the optional SPIRE overlay:
+After the base bootstrap, deploy SPIRE into the kind cluster:
+
+```bash
+./scripts/bootstrap.sh spire-k8s
+```
+
+This command:
+
+1. Configures Vault `spire-pki/` as SPIRE's upstream root and a Kubernetes auth role (`spire-server`) for SPIRE server's service account
+1. Pulls the SPIRE 1.16.0, spiffe-helper 0.12.3 and Vault images inside the kind node
+1. Deploys SPIRE server (StatefulSet, sqlite on a PVC) and agent (DaemonSet) from `demo/kind/manifests/spire/`, with `k8s_psat` node attestation and the `k8s` workload attestor
+1. Publishes the SPIRE bundle endpoint on `https://localhost:18444` and configures `auth/spire/` in Vault to trust it (`https_web_bundle`)
+1. Onboards the workloads in Vault the way a pipeline would: a named entity per workload with an alias whose name is the SPIFFE ID, the `fraud-ops-apps` templated policy, and the `fraud-ops-db-readers` group
+1. Registers `fraud-scorer`, `fraud-reporter` and `ledger-sync` in SPIRE on `k8s:ns` and `k8s:sa` selectors and starts them in the `fraud-ops` namespace
+
+The command is safe to rerun. If the kind cluster was created before the bundle port mapping existed, it stops and prints the commands to recreate the cluster.
+
+To show the SPIRE control plane, attested agents, registration entries and Vault auth config:
+
+```bash
+./scripts/bootstrap.sh spire-k8s-status
+```
+
+## Docker Compose SPIRE overlay (fallback)
+
+Bootstrap the Docker Compose SPIRE overlay:
 
 ```bash
 ./scripts/bootstrap.sh spire
@@ -150,11 +190,7 @@ To reprint the SPIRE overlay status without rerunning setup:
 ./scripts/bootstrap.sh spire-status
 ```
 
-Current boundary:
-
-- The intended **SPIRE X.509-SVID to Vault SPIFFE auth** path is not enabled.
-- Vault still authenticated the SPIRE-issued X.509-SVID only when the SPIFFE auth mount trusted the SPIRE issuing intermediate directly, not the SPIRE federation bundle or root.
-- That workaround is intentionally omitted because it diverges from the intended bundle-fetch model and is awkward for rotation.
+This overlay uses `join_token` node attestation, the `docker` workload attestor and a static Vault token for the upstream authority. Use it when kind is not available; the Kubernetes path above is the one to present.
 
 ## Running the demo flows
 
@@ -170,7 +206,61 @@ Each scenario script runs the checkpoints in order and pauses after every call u
 - The raw response or file content
 - Decoded JWT claims where relevant
 
-### Zero-trust mTLS between Kubernetes microservices
+### Scenario A: SPIRE in Kubernetes, from attestation to database access
+
+```bash
+./scripts/demo-spire-k8s-x509.sh
+```
+
+Run this after `./scripts/bootstrap.sh spire-k8s`.
+
+![SPIRE in Kubernetes: attestation to database access](./media/sequence-spire-k8s-x509.svg)
+
+This flow shows:
+
+- The attested agent (`k8s_psat`), the `fraud-scorer` registration entry and the pod facts its selectors match
+- The pod fetching an X.509-SVID from the Workload API, with the SPIFFE ID in the URI SAN
+- The chain from the SVID through the SPIRE intermediate to the Vault `spire-pki` root, with matching fingerprints
+- An mTLS login to `auth/spire` with the SVID as the only credential, and the entity whose alias is the SPIFFE ID
+- A dynamic Postgres login and a `fraud_alerts` query run from the pod
+
+### Scenario B: Vault Agent SPIFFE auto-auth, no app code
+
+```bash
+./scripts/demo-spire-k8s-agent.sh
+```
+
+![Vault Agent SPIFFE auto-auth with a SPIRE JWT-SVID](./media/sequence-spire-k8s-agent.svg)
+
+The `fraud-reporter` pod runs spiffe-helper, Vault Agent and an app that only reads a file. This flow shows:
+
+- The sidecar configs, including the Agent `auto_auth { method "spiffe" }` stanza (`type = "jwt"`, `svid_token_file`, `role`)
+- The JWT-SVID claims kept fresh on a memory-backed volume
+- Agent log lines for each login and template render, and one entity for the workload
+- The app querying Postgres with the rendered credentials
+- A full rotation: new JWT-SVID, Agent re-login, new database user, no restart
+
+The JWT-SVID and the Vault token both live 60 seconds so the rotation shows on screen.
+
+### Scenario D: managing identities and entities at scale
+
+```bash
+./scripts/demo-identity-at-scale.sh
+```
+
+![Identity and entity management at scale](./media/sequence-entity-scale.svg)
+
+Five checkpoints, each answering an architect's question:
+
+- `x509-patterns`: which X.509 pattern creates Vault entities (PKI issuance, SPIRE upstream root, SPIRE SVID login)
+- `id-design`: five replicas give 1 entity with a per-service SPIFFE ID and 5 with per-pod IDs
+- `front-doors`: one workload using SPIFFE and Kubernetes auth gets two entities until they are merged
+- `policy-at-scale`: one role, one templated policy and one group serve every workload in the namespace
+- `lifecycle`: entities outlive their pods; a hygiene job finds stale ones against SPIRE's entries and deletes them
+
+`./scripts/demo-identity-at-scale.sh reset` restores the starting state so the scenario can be rerun.
+
+### Zero-trust mTLS between Kubernetes microservices (scenario E)
 
 ```bash
 ./scripts/demo-k8s-mtls.sh
@@ -186,8 +276,9 @@ This flow runs through Kubernetes auth, dual PKI issuance, backend certificate i
 - The PKI role definitions and certificate issuance responses for both sides of the mTLS exchange
 - The raw `openssl x509 -text` output for the backend certificate, including the SPIFFE URI SAN
 - The payment status response proving that `payments-api` verified the backend SPIFFE ID and `mtls-backend` authorized the client SPIFFE ID
+- A rotation step: three re-logins and reissued certificates with new serials, one entity, and no change in the entity count
 
-### Cross-network API authentication using JWT-SVID
+### Cross-network API authentication using JWT-SVID (scenario C)
 
 ```bash
 ./scripts/demo-k8s-jwt.sh
@@ -232,7 +323,7 @@ engine. It shows:
 ./scripts/demo-spire-x509.sh
 ```
 
-Run this after `./scripts/bootstrap.sh spire`.
+Run this after `./scripts/bootstrap.sh spire` (Docker Compose fallback).
 
 ![SPIRE X.509-SVID to Vault auth and dynamic DB access sequence](./media/sequence-spire-x509.svg)
 
@@ -338,7 +429,8 @@ Bootstrap writes ephemeral material under `demo/runtime/`, including:
 - Rendered SPIFFE template files
 - The generated payments certificate and key
 - The performance replica issuer experiment JSON result and raw JWT when that workflow runs
-- SPIRE runtime state, join token, bootstrap bundle, Vault upstream token, and generated SVID inspection files when the SPIRE overlay runs
+- SPIRE runtime state, join token, bootstrap bundle, Vault upstream token, and generated SVID inspection files when the Docker Compose SPIRE overlay runs
+- X.509 test evidence under `demo/runtime/evidence/` when `demo-spire-x509.sh` runs (not committed: it holds short-lived credentials)
 
 `demo/runtime/` is git-ignored and removed by `./scripts/teardown.sh`. Generated TLS files under `demo/config/tls/` are also disposable local artifacts.
 
@@ -349,7 +441,8 @@ Bootstrap writes ephemeral material under `demo/runtime/`, including:
 - The JWT flow uses **Vault SPIFFE secrets** for JWT-SVID minting and downstream validation through discovery and JWKS.
 - The downstream JWT consumer validates the Vault-minted JWT locally, authorizes business claims, and returns masked relationship insights plus a next-best action.
 - The SPIRE setup uses a separate trust domain, `spire.hashibank.demo`, so Vault-native and SPIRE-issued identities do not publish conflicting trust bundles for the same domain.
-- The supported SPIRE-to-Vault auth paths in this repo are **X.509-SVID to `auth/spiffe-x509/`** and **JWT-SVID to `auth/spire-jwt/`**.
+- In Kubernetes, SPIRE X.509-SVIDs and JWT-SVIDs both log in through **`auth/spire/`**, and both resolve to the same entity. The Docker Compose fallback uses **`auth/spiffe-x509/`** and **`auth/spire-jwt/`**.
+- The SPIRE `vault` upstream authority signs SPIRE's X.509 CA only. JWT-SVID signing keys stay in SPIRE, and Vault reads them from the bundle endpoint.
 - The SPIRE X.509-SVID-to-Vault auth demo uses the `https_web_bundle` profile to fetch and trust the SPIRE federation bundle, demonstrating proper certificate chain validation.
 - Both SPIRE JWT-SVID and X.509-SVID authentication paths to Vault are supported and demonstrated.
 
@@ -363,7 +456,9 @@ Bootstrap writes ephemeral material under `demo/runtime/`, including:
 
 - If a local port is already in use, override the host port environment variables before bootstrapping.
 - If the pinned Enterprise image tag does not start with your license, set `VAULT_ENTERPRISE_IMAGE` to another Enterprise 2.2.x tag and rerun bootstrap.
-- If a SPIRE demo script reports that the overlay is not bootstrapped, run `./scripts/bootstrap.sh spire` first.
+- If a SPIRE demo script reports that the overlay is not bootstrapped, run `./scripts/bootstrap.sh spire-k8s` (Kubernetes scenarios) or `./scripts/bootstrap.sh spire` (Docker Compose fallback) first.
+- If `spire-k8s` reports a missing port mapping, recreate the kind cluster: `kind delete cluster --name vault-spiffe`, then `./scripts/bootstrap.sh` and `./scripts/bootstrap.sh spire-k8s`.
+- If scenario D was interrupted, run `./scripts/demo-identity-at-scale.sh reset`.
 
 ## Resources
 
@@ -375,5 +470,9 @@ These links map directly to the features used in the demo:
 - [SPIFFE auth method](https://developer.hashicorp.com/vault/docs/auth/spiffe)
 - [SPIFFE secrets engine](https://developer.hashicorp.com/vault/docs/secrets/spiffe)
 - [Kubernetes auth method](https://developer.hashicorp.com/vault/docs/auth/kubernetes)
+- [Vault Agent auto-auth](https://developer.hashicorp.com/vault/docs/agent-and-proxy/autoauth)
+- [Client count](https://developer.hashicorp.com/vault/docs/concepts/client-count)
+- [SPIRE Vault upstream authority plugin](https://github.com/spiffe/spire/blob/main/doc/plugin_server_upstreamauthority_vault.md)
+- [spiffe-helper](https://github.com/spiffe/spiffe-helper)
 - [What is SPIFFE](https://spiffe.io/docs/latest/spiffe-about/overview/)
 - [Demo code on GitHub](https://github.com/DarthVaderRC/vault-spiffe)

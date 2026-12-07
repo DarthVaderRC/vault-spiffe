@@ -348,6 +348,95 @@ def diagrams() -> list[Diagram]:
         ],
     ))
 
+    # 5. Scenario A: SPIRE in Kubernetes, from attestation to database access
+    out.append(Diagram(
+        slug="sequence-spire-k8s-x509",
+        title="SPIRE in Kubernetes: attestation to database access",
+        subtitle="Vault roots SPIRE -> SPIRE attests node and pod -> X.509-SVID login to Vault -> dynamic Postgres user",
+        footer="SPIRE answers which workload this is; Vault decides what it may do and brokers a 15-minute database login",
+        participants=[
+            Participant("fraud-scorer", "pod, ns fraud-ops", "#0f62fe"),
+            Participant("SPIRE Agent", "DaemonSet, Workload API", "#ff832b"),
+            Participant("SPIRE Server", "spire-system", "#ff832b"),
+            Participant("Vault", "spire-pki + auth/spire", "#8a3ffc"),
+            Participant("Postgres", "fraud_alerts", "#007d79"),
+        ],
+        messages=[
+            Message(2, 3, "k8s auth login, sign SPIRE intermediate", "UpstreamAuthority vault, own SA token", "request"),
+            Message(3, 2, "intermediate CA", "chains to spire-pki root", "response"),
+            Message(1, 2, "node attestation: k8s_psat", "projected SA token", "request"),
+            Message(2, 1, "agent SVID + entries for this node", "", "response"),
+            Message(0, 1, "fetch X.509-SVID", "Workload API socket, nothing mounted", "request"),
+            Message(1, 1, "ask kubelet, match ns + sa selectors", "", "self"),
+            Message(1, 0, "X.509-SVID + key + bundle", ".../sa/fraud-scorer, 15 min", "response"),
+            Message(0, 3, "POST auth/spire/login (mTLS)", "client cert: X.509-SVID", "request"),
+            Message(3, 3, "verify via SPIRE bundle, role ns/fraud-ops/sa/*", "", "self"),
+            Message(3, 0, "Vault token", "entity alias = SPIFFE ID", "response"),
+            Message(0, 3, "GET database/creds/fraud-readonly", "", "request"),
+            Message(3, 0, "dynamic Postgres user", "15 min lease, revoked after", "response"),
+            Message(0, 4, "SELECT ... FROM fraud_alerts", "login as the dynamic user", "request"),
+            Message(4, 0, "fraud alert rows", "", "response-blue"),
+        ],
+    ))
+
+    # 6. Scenario B: Vault Agent SPIFFE auto-auth with a SPIRE JWT-SVID
+    out.append(Diagram(
+        slug="sequence-spire-k8s-agent",
+        title="Vault Agent SPIFFE auto-auth with a SPIRE JWT-SVID",
+        subtitle="spiffe-helper writes the JWT-SVID -> Vault Agent logs in and renders credentials -> the app reads a file",
+        footer="No Vault or SPIFFE code in the app: the SVID, Vault token and database user all rotate without a restart",
+        participants=[
+            Participant("app", "fraud-reporter", "#0f62fe"),
+            Participant("Vault Agent", "sidecar, auto_auth", "#8a3ffc"),
+            Participant("spiffe-helper", "sidecar", "#ff832b"),
+            Participant("SPIRE Agent", "Workload API", "#ff832b"),
+            Participant("Vault", "auth/spire", "#8a3ffc"),
+            Participant("Postgres", "fraud_alerts", "#007d79"),
+        ],
+        messages=[
+            Message(2, 3, "fetch JWT-SVID", "audience vault-spire-demo", "request"),
+            Message(3, 2, "JWT-SVID, 60 s", "sub spiffe://.../sa/fraud-reporter", "response"),
+            Message(2, 2, "write jwt_svid.token", "", "self"),
+            Message(1, 4, "auto_auth spiffe: POST auth/spire/login", "type=jwt, svid_token_file, role fraud-reporter", "request"),
+            Message(4, 1, "Vault token, 60 s", "entity alias = SPIFFE ID", "response"),
+            Message(1, 4, "GET database/creds/fraud-readonly", "", "request"),
+            Message(4, 1, "dynamic Postgres user", "", "response"),
+            Message(1, 1, "render db.json", "", "self"),
+            Message(0, 5, "SELECT count(*) FROM fraud_alerts", "credentials read from db.json", "request"),
+            Message(5, 0, "open_fraud_alerts=5", "", "response-blue"),
+            Message(2, 2, "refresh at half-life", "", "self"),
+            Message(1, 4, "token file changed: log in again", "new token, new DB user, old lease revoked", "request"),
+            Message(1, 1, "re-render db.json", "", "self"),
+        ],
+    ))
+
+    # 7. Scenario D: identity and entity management at scale
+    out.append(Diagram(
+        slug="sequence-entity-scale",
+        title="Identity and entity management at scale",
+        subtitle="Onboard before first login -> logins land on named entities -> hygiene against SPIRE entries",
+        footer="Entities come from logins, never from certificates; name the service, not the replica, and clean up on a schedule",
+        participants=[
+            Participant("Onboarding", "pipeline", "#007d79"),
+            Participant("SPIRE Server", "registration entries", "#ff832b"),
+            Participant("ledger-sync", "5 replicas", "#0f62fe"),
+            Participant("Vault auth", "auth/spire, auth/kubernetes", "#8a3ffc"),
+            Participant("Vault identity", "entities, aliases, groups", "#8a3ffc"),
+            Participant("Hygiene job", "scheduled", "#007d79"),
+        ],
+        messages=[
+            Message(0, 1, "entry per service", ".../sa/ledger-sync", "request"),
+            Message(0, 4, "named entity + alias per auth mount", "metadata team, env, service; group membership", "request"),
+            Message(2, 3, "5 logins with one SPIFFE ID", "X.509 or JWT", "request"),
+            Message(3, 4, "alias matched: 1 entity, 1 client", "", "response"),
+            Message(3, 2, "token: templated + group policies", "kv/data/apps/{{identity.entity.name}}/*", "response"),
+            Message(3, 4, "per-pod IDs (k8s:pod-uid): 5 entities", "same traffic, 5x the entities", "response-red"),
+            Message(5, 1, "list registration entries", "source of truth", "request"),
+            Message(5, 4, "LIST identity/entity/id", "compare aliases with entries", "request"),
+            Message(5, 4, "POST identity/entity/batch-delete", "stale per-pod entities", "request"),
+        ],
+    ))
+
     return out
 
 
