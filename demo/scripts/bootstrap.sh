@@ -867,9 +867,52 @@ configure_vault_spire_k8s_auth() {
   fi
 
   vault_exec "VAULT_TOKEN=$root_token vault write auth/${SPIRE_K8S_AUTH_PATH}/config trust_domain=${SPIRE_TRUST_DOMAIN} profile=https_web_bundle endpoint_url=${SPIRE_K8S_BUNDLE_ENDPOINT_URL} endpoint_root_ca_truststore_pem=@/vault/config/tls/hashibank-root-ca.crt audience=${SPIRE_JWT_AUDIENCE}" >/dev/null
-  vault_exec "VAULT_TOKEN=$root_token vault write auth/${SPIRE_K8S_AUTH_PATH}/role/${SPIRE_K8S_VAULT_ROLE} display_name=${SPIRE_K8S_VAULT_ROLE} token_type=batch token_ttl=15m token_policies=access-spire-demo workload_id_patterns='ns/${SPIRE_K8S_WORKLOAD_NAMESPACE}/sa/*'" >/dev/null
+  vault_exec "VAULT_TOKEN=$root_token vault write auth/${SPIRE_K8S_AUTH_PATH}/role/${SPIRE_K8S_VAULT_ROLE} display_name=${SPIRE_K8S_VAULT_ROLE} token_type=batch token_ttl=15m token_policies=fraud-ops-apps workload_id_patterns='ns/${SPIRE_K8S_WORKLOAD_NAMESPACE}/sa/*'" >/dev/null
   # Vault Agent sidecar in fraud-reporter (scenario B): one SPIFFE ID only.
   vault_exec "VAULT_TOKEN=$root_token vault write auth/${SPIRE_K8S_AUTH_PATH}/role/fraud-reporter display_name=fraud-reporter token_type=service token_ttl=${SPIRE_K8S_REPORTER_TOKEN_TTL} token_max_ttl=${SPIRE_K8S_REPORTER_TOKEN_TTL} token_policies=access-spire-demo workload_id_patterns='ns/${SPIRE_K8S_WORKLOAD_NAMESPACE}/sa/fraud-reporter'" >/dev/null
+}
+
+vault_identity() {
+  VAULT_ADDR="$VAULT_HOST_ADDR" VAULT_CACERT="$ROOT_CA_FILE" VAULT_TOKEN="$(<"$ROOT_TOKEN_FILE")" \
+    python3 "$SCRIPT_DIR/lib/vault_identity.py" "$@"
+}
+
+# Identity at scale (scenario D), set up the way an onboarding pipeline would:
+# - one role for the namespace and one templated policy, instead of a role
+#   and a policy per workload
+# - a named entity per workload, created before its first login, with an
+#   alias whose name is the SPIFFE ID
+# - shared entitlements (database access) granted through an identity group
+configure_vault_spire_k8s_identity() {
+  local root_token
+  local token_audience
+  local audience_arg=""
+  local sa
+
+  root_token=$(<"$ROOT_TOKEN_FILE")
+  write_policies "$root_token" fraud-ops-apps
+
+  # A second front door for fraud-scorer (Kubernetes auth), used to show
+  # duplicate entities and how to fold them into one.
+  token_audience=$(default_kubernetes_token_audience || true)
+  if [[ -n "$token_audience" ]]; then
+    audience_arg="audience=${token_audience}"
+  fi
+  vault_exec "VAULT_TOKEN=$root_token vault write auth/kubernetes/role/fraud-scorer bound_service_account_names=fraud-scorer bound_service_account_namespaces=${SPIRE_K8S_WORKLOAD_NAMESPACE} alias_name_source=serviceaccount_name ${audience_arg} token_type=batch token_ttl=15m token_policies=fraud-ops-apps" >/dev/null
+
+  vault_identity onboard --name spire-server \
+    --alias "kubernetes=${SPIRE_K8S_NAMESPACE}/${SPIRE_K8S_SERVER_SERVICE_ACCOUNT}" \
+    --meta team=platform-identity --meta env=demo --meta role=spire-upstream >/dev/null
+  for sa in "${SPIRE_K8S_WORKLOADS[@]}"; do
+    vault_identity onboard --name "$sa" \
+      --alias "${SPIRE_K8S_AUTH_PATH}=spiffe://${SPIRE_TRUST_DOMAIN}/ns/${SPIRE_K8S_WORKLOAD_NAMESPACE}/sa/${sa}" \
+      --meta team=fraud-ops --meta env=demo --meta "service=${sa}" >/dev/null
+  done
+  vault_identity group --name fraud-ops-db-readers \
+    --policy access-spire-demo --member fraud-scorer --member fraud-reporter >/dev/null
+
+  vault_exec "VAULT_TOKEN=$root_token vault kv put kv/apps/fraud-scorer/config model_version=2026.12 alert_threshold=0.82" >/dev/null
+  vault_exec "VAULT_TOKEN=$root_token vault kv put kv/apps/ledger-sync/config batch_window=5m target=core-ledger" >/dev/null
 }
 
 apply_spire_k8s_control_plane() {
@@ -967,6 +1010,7 @@ bootstrap_spire_k8s() {
 
   echo "Configuring Vault SPIFFE auth (auth/${SPIRE_K8S_AUTH_PATH}) to trust the SPIRE bundle..."
   configure_vault_spire_k8s_auth
+  configure_vault_spire_k8s_identity
 
   echo "Registering fraud-ops workloads and starting them..."
   create_spire_k8s_entries
