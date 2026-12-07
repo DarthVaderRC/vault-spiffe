@@ -21,6 +21,7 @@ run_flow() {
     issue-certificate
     inspect-backend-identity
     mtls-request
+    rotation
   )
   local idx
 

@@ -16,8 +16,10 @@ from hashibank_demo.checkpoints import (
     step_artifacts,
 )
 from hashibank_demo.transcript import (
+    print_json,
     print_reset,
     print_status,
+    run_captured,
     run_text_command,
     run_vault_command,
 )
@@ -50,7 +52,13 @@ STEPS = [
     DemoStep("issue-certificate", "Frontend X.509-SVID issue", "identity-artifact"),
     DemoStep("inspect-backend-identity", "Backend X.509-SVID inspection", "identity-artifact"),
     DemoStep("mtls-request", "Zero-trust mTLS API request", "business-proof"),
+    DemoStep("rotation", "Certificate rotation, same single entity", "identity-at-scale"),
 ]
+ROTATIONS = 3
+VAULT_ROOT_ENV = {
+    "VAULT_ADDR": "https://hashibank-vault:8200",
+    "VAULT_CACERT": "config/tls/hashibank-root-ca.crt",
+}
 
 
 def _kubectl_json(title: str, command: str) -> dict:
@@ -276,6 +284,80 @@ PY
     return summary
 
 
+def _entity_count(root_token: str) -> int:
+    output = run_captured(
+        "vault list -format=json identity/entity/id 2>/dev/null || echo '[]'",
+        env={**VAULT_ROOT_ENV, "VAULT_TOKEN": root_token},
+    )
+    return len(json.loads(output))
+
+
+def _payments_entity(root_token: str) -> dict:
+    env = {**VAULT_ROOT_ENV, "VAULT_TOKEN": root_token}
+    accessor = json.loads(run_captured("vault auth list -format=json", env=env))["kubernetes/"]["accessor"]
+    return json.loads(
+        run_captured(
+            f"vault write -format=json identity/lookup/entity "
+            f"alias_name={KUBERNETES_NAMESPACE}/{KUBERNETES_ROLE} alias_mount_accessor={accessor}",
+            env=env,
+        )
+    )["data"]
+
+
+def rotation_step(state: dict) -> dict:
+    """Bridge to the identity-at-scale scenario: certificates are not entities."""
+    require_step_dependencies(state, STEPS, "rotation")
+    root_token = read_text(ROOT_TOKEN_FILE)
+    entities_before = _entity_count(root_token)
+    entity_before = _payments_entity(root_token)
+
+    issued = []
+    for _ in range(ROTATIONS):
+        output = run_captured(
+            f"""kubectl exec -n {KUBERNETES_NAMESPACE} {POD_NAME} -- bash -lc '
+login=$(jq -nc --arg role {KUBERNETES_ROLE} --arg jwt "$(cat {POD_TOKEN_FILE})" "{{\\"role\\": \\$role, \\"jwt\\": \\$jwt}}" \\
+  | curl --silent --show-error --fail --cacert {POD_ROOT_CA} --request POST --data @- {VAULT_REACHABLE_ADDR}/v1/auth/kubernetes/login)
+token=$(printf "%s" "$login" | jq -r .auth.client_token)
+entity=$(printf "%s" "$login" | jq -r .auth.entity_id)
+jq -nc --arg uri "{FRONTEND_SPIFFE_ID}" "{{\\"uri_sans\\": \\$uri, \\"ttl\\": \\"5m\\"}}" \\
+  | curl --silent --show-error --fail --cacert {POD_ROOT_CA} --header "X-Vault-Token: $token" --request POST --data @- \\
+    {VAULT_REACHABLE_ADDR}/v1/pki/issue/payments-k8s-spiffe \\
+  | jq -c --arg entity "$entity" "{{serial: .data.serial_number, expiration: (.data.expiration | todate), login_entity_id: \\$entity}}"
+'"""
+        )
+        issued.append(json.loads(output))
+
+    print_json(
+        f"Re-login and reissue the payments-api X.509-SVID {ROTATIONS} times",
+        issued,
+        command="for i in 1 2 3; do vault write auth/kubernetes/login role=payments-api jwt=@token; "
+        "vault write pki/issue/payments-k8s-spiffe uri_sans=" + FRONTEND_SPIFFE_ID + " ttl=5m; done",
+    )
+
+    entity_after = _payments_entity(root_token)
+    entities_after = _entity_count(root_token)
+    summary = {
+        "certificates_issued": ROTATIONS,
+        "distinct_serials": len({item["serial"] for item in issued}),
+        "distinct_login_entities": len({item["login_entity_id"] for item in issued}),
+        "entity_name": entity_after["name"],
+        "entity_unchanged": entity_before["id"] == entity_after["id"],
+        "entity_aliases": [alias["name"] for alias in entity_after["aliases"]],
+        "total_entities_before": entities_before,
+        "total_entities_after": entities_after,
+    }
+    print_json(
+        "Many certificates, one Vault entity: the entity comes from the login, not from PKI",
+        summary,
+        command=f"vault write identity/lookup/entity alias_name={KUBERNETES_NAMESPACE}/{KUBERNETES_ROLE} "
+        "alias_mount_accessor=<kubernetes accessor>; vault list identity/entity/id | wc -l",
+    )
+    if summary["distinct_login_entities"] != 1 or entities_after != entities_before:
+        raise RuntimeError("Certificate rotation changed the entity count")
+    record_step(state, STEPS, "rotation", summary=summary)
+    return summary
+
+
 def execute_step(state: dict, step_id: str) -> dict:
     if step_id == "kubernetes-login":
         return kubernetes_login_step(state)
@@ -285,6 +367,8 @@ def execute_step(state: dict, step_id: str) -> dict:
         return inspect_backend_identity_step(state)
     if step_id == "mtls-request":
         return mtls_request_step(state)
+    if step_id == "rotation":
+        return rotation_step(state)
     raise RuntimeError(f"Unsupported k8s mTLS checkpoint: {step_id}")
 
 
