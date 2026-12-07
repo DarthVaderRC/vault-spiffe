@@ -1,0 +1,155 @@
+# fraud-reporter: no Vault or SPIFFE code in the application.
+#
+#   spiffe-helper  -> asks the SPIRE agent for a JWT-SVID, keeps it fresh on disk
+#   vault-agent    -> SPIFFE auto-auth with that JWT-SVID, renders DB creds to a file
+#   app            -> reads the file and queries Postgres
+#
+# TTLs are deliberately short (JWT-SVID 60s, Vault token 60s) so rotation is
+# visible during the demo.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: fraud-reporter-sidecars
+  namespace: fraud-ops
+data:
+  helper.conf: |
+    agent_address = "/run/spire/sockets/agent.sock"
+    cert_dir = "/var/run/svid"
+    daemon_mode = true
+    jwt_svids = [{jwt_audience = "vault-spire-demo", jwt_svid_file_name = "jwt_svid.token"}]
+    # The Vault Agent container runs as a different user; the file stays
+    # inside the pod's memory-backed volume.
+    jwt_svid_file_mode = 0644
+  agent.hcl: |
+    pid_file = "/tmp/vault-agent.pid"
+
+    vault {
+      address = "https://host.docker.internal:18200"
+      ca_cert = "/var/run/hashibank/roots/hashibank-root-ca.crt"
+    }
+
+    auto_auth {
+      method "spiffe" {
+        mount_path = "auth/spire"
+        config = {
+          type            = "jwt"
+          svid_token_file = "/var/run/svid/jwt_svid.token"
+          role            = "fraud-reporter"
+        }
+      }
+
+      sink "file" {
+        config = {
+          path = "/tmp/vault-token"
+        }
+      }
+    }
+
+    template_config {
+      exit_on_retry_failure = false
+    }
+
+    template {
+      destination = "/var/run/app-secrets/db.json"
+      perms       = "0644"
+      contents    = <<-EOT
+      {{- with secret "database/creds/fraud-readonly" -}}
+      {"username": "{{ .Data.username }}", "password": "{{ .Data.password }}", "lease_id": "{{ .LeaseID }}"}
+      {{- end -}}
+      EOT
+    }
+  app.py: |
+    """The fraud-reporter application: reads a file, queries Postgres. That's all."""
+    import json
+    import time
+    from datetime import datetime, timezone
+
+    from psycopg import connect
+
+    SECRET_FILE = "/var/run/app-secrets/db.json"
+
+    while True:
+        stamp = datetime.now(timezone.utc).strftime("%H:%M:%S")
+        try:
+            with open(SECRET_FILE) as handle:
+                creds = json.load(handle)
+            with connect(host="host.docker.internal", port=15432, dbname="hashibank",
+                         user=creds["username"], password=creds["password"], connect_timeout=5) as conn:
+                count = conn.execute("SELECT count(*) FROM fraud_alerts WHERE status <> 'CLOSED'").fetchone()[0]
+            print(f"{stamp} open_fraud_alerts={count} db_user={creds['username']}", flush=True)
+        except FileNotFoundError:
+            print(f"{stamp} waiting for {SECRET_FILE}", flush=True)
+        except Exception as exc:  # noqa: BLE001
+            print(f"{stamp} error={type(exc).__name__}: {exc}".splitlines()[0], flush=True)
+        time.sleep(10)
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: fraud-reporter
+  namespace: fraud-ops
+  labels:
+    app: fraud-reporter
+spec:
+  serviceAccountName: fraud-reporter
+  containers:
+    - name: spiffe-helper
+      image: ghcr.io/spiffe/spiffe-helper:0.12.3
+      imagePullPolicy: IfNotPresent
+      args: ["-config", "/etc/sidecars/helper.conf"]
+      volumeMounts:
+        - name: sidecar-config
+          mountPath: /etc/sidecars
+          readOnly: true
+        - name: spire-agent-socket
+          mountPath: /run/spire/sockets
+          readOnly: true
+        - name: svid
+          mountPath: /var/run/svid
+    - name: vault-agent
+      image: hashicorp/vault-enterprise:2.2.2-ent
+      imagePullPolicy: IfNotPresent
+      command: ["vault", "agent", "-config=/etc/sidecars/agent.hcl"]
+      env:
+        - name: SKIP_SETCAP
+          value: "true"
+      volumeMounts:
+        - name: sidecar-config
+          mountPath: /etc/sidecars
+          readOnly: true
+        - name: svid
+          mountPath: /var/run/svid
+          readOnly: true
+        - name: app-secrets
+          mountPath: /var/run/app-secrets
+        - name: roots
+          mountPath: /var/run/hashibank/roots
+          readOnly: true
+    - name: app
+      image: vault-spiffe-demo-tools:local
+      imagePullPolicy: Never
+      command: ["python3", "-u", "/etc/sidecars/app.py"]
+      volumeMounts:
+        - name: sidecar-config
+          mountPath: /etc/sidecars
+          readOnly: true
+        - name: app-secrets
+          mountPath: /var/run/app-secrets
+          readOnly: true
+  volumes:
+    - name: sidecar-config
+      configMap:
+        name: fraud-reporter-sidecars
+    - name: spire-agent-socket
+      hostPath:
+        path: /run/spire/agent-sockets
+        type: Directory
+    - name: svid
+      emptyDir:
+        medium: Memory
+    - name: app-secrets
+      emptyDir:
+        medium: Memory
+    - name: roots
+      configMap:
+        name: hashibank-root-ca

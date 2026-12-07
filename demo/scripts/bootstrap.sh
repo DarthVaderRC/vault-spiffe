@@ -779,6 +779,11 @@ SPIRE_K8S_NODE_ALIAS_ID="spiffe://${SPIRE_TRUST_DOMAIN}/k8s/${KIND_CLUSTER_NAME}
 SPIRE_K8S_WORKLOADS=(fraud-scorer fraud-reporter ledger-sync)
 SPIRE_K8S_SERVER_IMAGE="${SPIRE_SERVER_IMAGE:-ghcr.io/spiffe/spire-server:1.16.0}"
 SPIRE_K8S_AGENT_IMAGE="${SPIRE_AGENT_IMAGE:-ghcr.io/spiffe/spire-agent:1.16.0}"
+SPIFFE_HELPER_IMAGE="${SPIFFE_HELPER_IMAGE:-ghcr.io/spiffe/spiffe-helper:0.12.3}"
+VAULT_AGENT_IMAGE="${VAULT_ENTERPRISE_IMAGE:-hashicorp/vault-enterprise:2.2.2-ent}"
+# fraud-reporter (scenario B) uses short lifetimes so rotation is visible live.
+SPIRE_K8S_REPORTER_JWT_TTL=60
+SPIRE_K8S_REPORTER_TOKEN_TTL=60s
 
 require_spire_k8s_port_mapping() {
   if docker port "${KIND_CLUSTER_NAME}-control-plane" "${SPIRE_K8S_BUNDLE_NODE_PORT}/tcp" 2>/dev/null | grep -q ":${SPIRE_K8S_BUNDLE_HOST_PORT}\$"; then
@@ -803,7 +808,7 @@ load_spire_k8s_images() {
   local node="${KIND_CLUSTER_NAME}-control-plane"
   local image
 
-  for image in "$SPIRE_K8S_SERVER_IMAGE" "$SPIRE_K8S_AGENT_IMAGE"; do
+  for image in "$SPIRE_K8S_SERVER_IMAGE" "$SPIRE_K8S_AGENT_IMAGE" "$SPIFFE_HELPER_IMAGE" "$VAULT_AGENT_IMAGE"; do
     if ! docker exec "$node" crictl inspecti "$image" >/dev/null 2>&1; then
       docker exec "$node" crictl pull "$image" >/dev/null
     fi
@@ -863,6 +868,8 @@ configure_vault_spire_k8s_auth() {
 
   vault_exec "VAULT_TOKEN=$root_token vault write auth/${SPIRE_K8S_AUTH_PATH}/config trust_domain=${SPIRE_TRUST_DOMAIN} profile=https_web_bundle endpoint_url=${SPIRE_K8S_BUNDLE_ENDPOINT_URL} endpoint_root_ca_truststore_pem=@/vault/config/tls/hashibank-root-ca.crt audience=${SPIRE_JWT_AUDIENCE}" >/dev/null
   vault_exec "VAULT_TOKEN=$root_token vault write auth/${SPIRE_K8S_AUTH_PATH}/role/${SPIRE_K8S_VAULT_ROLE} display_name=${SPIRE_K8S_VAULT_ROLE} token_type=batch token_ttl=15m token_policies=access-spire-demo workload_id_patterns='ns/${SPIRE_K8S_WORKLOAD_NAMESPACE}/sa/*'" >/dev/null
+  # Vault Agent sidecar in fraud-reporter (scenario B): one SPIFFE ID only.
+  vault_exec "VAULT_TOKEN=$root_token vault write auth/${SPIRE_K8S_AUTH_PATH}/role/fraud-reporter display_name=fraud-reporter token_type=service token_ttl=${SPIRE_K8S_REPORTER_TOKEN_TTL} token_max_ttl=${SPIRE_K8S_REPORTER_TOKEN_TTL} token_policies=access-spire-demo workload_id_patterns='ns/${SPIRE_K8S_WORKLOAD_NAMESPACE}/sa/fraud-reporter'" >/dev/null
 }
 
 apply_spire_k8s_control_plane() {
@@ -892,7 +899,13 @@ create_spire_k8s_entries() {
       -selector "k8s_psat:cluster:${KIND_CLUSTER_NAME}" >/dev/null
   fi
 
+  local jwt_ttl
+
   for sa in "${SPIRE_K8S_WORKLOADS[@]}"; do
+    jwt_ttl=900
+    if [[ "$sa" == "fraud-reporter" ]]; then
+      jwt_ttl="$SPIRE_K8S_REPORTER_JWT_TTL"
+    fi
     spiffe_id="spiffe://${SPIRE_TRUST_DOMAIN}/ns/${SPIRE_K8S_WORKLOAD_NAMESPACE}/sa/${sa}"
     if spire_k8s_entry_exists "$spiffe_id"; then
       continue
@@ -904,7 +917,7 @@ create_spire_k8s_entries() {
       -selector "k8s:ns:${SPIRE_K8S_WORKLOAD_NAMESPACE}" \
       -selector "k8s:sa:${sa}" \
       -x509SVIDTTL 900 \
-      -jwtSVIDTTL 900 >/dev/null
+      -jwtSVIDTTL "$jwt_ttl" >/dev/null
   done
 }
 
@@ -912,6 +925,10 @@ apply_spire_k8s_workloads() {
   kubectl_kind apply -f "$KIND_MANIFESTS_DIR/fraud-ops.yaml" >/dev/null
   kubectl_kind -n "$SPIRE_K8S_WORKLOAD_NAMESPACE" wait --for=condition=Ready pod/fraud-scorer --timeout=180s >/dev/null
   kubectl_kind -n "$SPIRE_K8S_WORKLOAD_NAMESPACE" rollout status deployment/ledger-sync --timeout=180s >/dev/null
+  # Recreate the pod so sidecar config changes take effect.
+  kubectl_kind -n "$SPIRE_K8S_WORKLOAD_NAMESPACE" delete pod fraud-reporter --ignore-not-found >/dev/null
+  kubectl_kind apply -f "$KIND_MANIFESTS_DIR/fraud-reporter.yaml" >/dev/null
+  kubectl_kind -n "$SPIRE_K8S_WORKLOAD_NAMESPACE" wait --for=condition=Ready pod/fraud-reporter --timeout=180s >/dev/null
 }
 
 wait_for_spire_k8s_workload_identity() {
