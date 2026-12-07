@@ -103,6 +103,9 @@ services:
 
   postgres-hashibank:
     image: postgres:16-alpine
+    # Loopback only. Pods in kind reach it through host.docker.internal.
+    ports:
+      - "127.0.0.1:${HASHIBANK_POSTGRES_HOST_PORT:-15432}:5432"
     environment:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: postgrespw
