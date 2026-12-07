@@ -56,6 +56,16 @@ K8S_REVIEWER_SERVICE_ACCOUNT="${K8S_REVIEWER_SERVICE_ACCOUNT:-vault-auth-reviewe
 K8S_PAYMENTS_SERVICE_ACCOUNT="${K8S_PAYMENTS_SERVICE_ACCOUNT:-payments-api}"
 K8S_MTLS_BACKEND_SERVICE_ACCOUNT="${K8S_MTLS_BACKEND_SERVICE_ACCOUNT:-mtls-backend}"
 K8S_ASSISTANT_SERVICE_ACCOUNT="${K8S_ASSISTANT_SERVICE_ACCOUNT:-relationship-assistant}"
+# SPIRE running inside the kind cluster (./scripts/bootstrap.sh spire-k8s).
+SPIRE_K8S_NAMESPACE="spire-system"
+SPIRE_K8S_SERVER_POD="spire-server-0"
+SPIRE_K8S_WORKLOAD_NAMESPACE="fraud-ops"
+SPIRE_K8S_AGENT_SOCKET_PATH="/run/spire/sockets/agent.sock"
+SPIRE_K8S_BUNDLE_NODE_PORT="30843"
+SPIRE_K8S_BUNDLE_HOST_PORT="${SPIRE_K8S_BUNDLE_HOST_PORT:-18444}"
+SPIRE_K8S_BUNDLE_HOST_ADDR="https://localhost:${SPIRE_K8S_BUNDLE_HOST_PORT}"
+SPIRE_K8S_BUNDLE_ENDPOINT_URL="https://host.docker.internal:${SPIRE_K8S_BUNDLE_HOST_PORT}"
+SPIRE_K8S_AUTH_PATH="${SPIRE_K8S_AUTH_PATH:-spire}"
 
 command_exists() {
   command -v "$1" >/dev/null 2>&1
@@ -157,6 +167,48 @@ spire_agent_exec() {
 
 spire_client_exec() {
   compose exec -T "$SPIRE_CLIENT_SERVICE" bash -lc "$*"
+}
+
+kubectl_kind() {
+  KUBECONFIG="$KUBECONFIG_HOST_FILE" kubectl "$@"
+}
+
+spire_k8s_server_exec() {
+  kubectl_kind -n "$SPIRE_K8S_NAMESPACE" exec "$SPIRE_K8S_SERVER_POD" -c spire-server -- /opt/spire/bin/spire-server "$@"
+}
+
+spire_k8s_agent_exec() {
+  kubectl_kind -n "$SPIRE_K8S_NAMESPACE" exec ds/spire-agent -c spire-agent -- /opt/spire/bin/spire-agent "$@"
+}
+
+# Run a shell command inside a fraud-ops workload. $1 is a pod name or a
+# kind/name reference such as deploy/ledger-sync.
+spire_k8s_workload_exec() {
+  local target="$1"
+  shift
+  kubectl_kind -n "$SPIRE_K8S_WORKLOAD_NAMESPACE" exec "$target" -c workload -- bash -lc "$*"
+}
+
+wait_for_spire_k8s_bundle_endpoint() {
+  for _ in $(seq 1 60); do
+    if curl --silent --fail --cacert "$ROOT_CA_FILE" "$SPIRE_K8S_BUNDLE_HOST_ADDR/" >/dev/null 2>&1; then
+      return 0
+    fi
+    sleep 2
+  done
+
+  echo "Timed out waiting for the in-cluster SPIRE bundle endpoint at $SPIRE_K8S_BUNDLE_HOST_ADDR" >&2
+  return 1
+}
+
+require_spire_k8s_bootstrap() {
+  if [[ -f "$ROOT_TOKEN_FILE" && -f "$KUBECONFIG_HOST_FILE" ]] \
+    && kubectl_kind -n "$SPIRE_K8S_NAMESPACE" get statefulset spire-server >/dev/null 2>&1; then
+    return 0
+  fi
+
+  echo "SPIRE is not running in the kind cluster. Run ./scripts/bootstrap.sh spire-k8s first." >&2
+  return 1
 }
 
 wait_for_vault_service() {

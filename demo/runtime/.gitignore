@@ -16,3 +16,6 @@ spire/
 *token*.json
 *generate-root*.txt
 hashibank-vault-perf/
+
+# Evidence captured by demo runs (contains short-lived credentials)
+evidence/

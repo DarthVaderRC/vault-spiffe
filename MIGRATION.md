@@ -307,7 +307,7 @@ cat runtime/evidence/x509-svid-test/TEST_RESULTS.md
 
 - [Vault SPIFFE Auth Documentation](https://developer.hashicorp.com/vault/docs/auth/spiffe)
 - [SPIRE Federation Documentation](https://spiffe.io/docs/latest/spire-about/federation/)
-- [Test Evidence](demo/runtime/evidence/x509-svid-test/)
+- Test evidence: `demo/runtime/evidence/x509-svid-test/`, written locally by `./scripts/demo-spire-x509.sh` (not committed, because it holds short-lived credentials)
 - [Integration Plan](INTEGRATION_PLAN.md)
 - [Changelog](CHANGELOG.md)
 
@@ -315,7 +315,7 @@ cat runtime/evidence/x509-svid-test/TEST_RESULTS.md
 
 For issues or questions:
 
-1. **Review Test Evidence**: Check `demo/runtime/evidence/x509-svid-test/` for working examples
+1. **Review Test Evidence**: Run `./scripts/demo-spire-x509.sh`, then check `demo/runtime/evidence/x509-svid-test/` for the captured requests and responses
 2. **Check Vault Logs**: Look for authentication or bundle fetch errors
 3. **Verify SPIRE Logs**: Check SPIRE server logs for bundle endpoint access
 4. **Consult Documentation**: Review Vault SPIFFE auth and SPIRE federation docs

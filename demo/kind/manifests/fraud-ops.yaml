@@ -1,0 +1,107 @@
+# SPIRE-attested workloads. Each pod mounts the SPIRE agent's Workload API
+# socket from the node; SPIRE identifies it by namespace and service account.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: fraud-ops
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: fraud-scorer
+  namespace: fraud-ops
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: fraud-reporter
+  namespace: fraud-ops
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: ledger-sync
+  namespace: fraud-ops
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: fraud-scorer
+  namespace: fraud-ops
+  labels:
+    app: fraud-scorer
+spec:
+  serviceAccountName: fraud-scorer
+  containers:
+    - name: workload
+      image: vault-spiffe-demo-tools:local
+      imagePullPolicy: Never
+      command: ["bash", "-lc", "sleep infinity"]
+      env:
+        - name: SPIFFE_ENDPOINT_SOCKET
+          value: unix:///run/spire/sockets/agent.sock
+        - name: VAULT_ADDR
+          value: https://host.docker.internal:18200
+        - name: VAULT_CACERT
+          value: /var/run/hashibank/roots/hashibank-root-ca.crt
+      volumeMounts:
+        - name: spire-agent-socket
+          mountPath: /run/spire/sockets
+          readOnly: true
+        - name: roots
+          mountPath: /var/run/hashibank/roots
+          readOnly: true
+  volumes:
+    - name: spire-agent-socket
+      hostPath:
+        path: /run/spire/agent-sockets
+        type: Directory
+    - name: roots
+      configMap:
+        name: hashibank-root-ca
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ledger-sync
+  namespace: fraud-ops
+  labels:
+    app: ledger-sync
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: ledger-sync
+  template:
+    metadata:
+      labels:
+        app: ledger-sync
+    spec:
+      serviceAccountName: ledger-sync
+      containers:
+        - name: workload
+          image: vault-spiffe-demo-tools:local
+          imagePullPolicy: Never
+          command: ["bash", "-lc", "sleep infinity"]
+          env:
+            - name: SPIFFE_ENDPOINT_SOCKET
+              value: unix:///run/spire/sockets/agent.sock
+            - name: VAULT_ADDR
+              value: https://host.docker.internal:18200
+            - name: VAULT_CACERT
+              value: /var/run/hashibank/roots/hashibank-root-ca.crt
+          volumeMounts:
+            - name: spire-agent-socket
+              mountPath: /run/spire/sockets
+              readOnly: true
+            - name: roots
+              mountPath: /var/run/hashibank/roots
+              readOnly: true
+      volumes:
+        - name: spire-agent-socket
+          hostPath:
+            path: /run/spire/agent-sockets
+            type: Directory
+        - name: roots
+          configMap:
+            name: hashibank-root-ca

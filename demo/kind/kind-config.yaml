@@ -13,3 +13,9 @@ kubeadmConfigPatches:
         - host.docker.internal
 nodes:
   - role: control-plane
+    # SPIRE bundle endpoint (NodePort 30843) published on the host so Vault,
+    # running in Docker Compose, can fetch the trust bundle.
+    extraPortMappings:
+      - containerPort: 30843
+        hostPort: 18444
+        protocol: TCP

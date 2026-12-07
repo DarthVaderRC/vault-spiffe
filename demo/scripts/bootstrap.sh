@@ -543,9 +543,10 @@ render_spire_agent_config() {
   sed "s#__JOIN_TOKEN__#${join_token}#g" "$DEMO_DIR/config/spire/agent.conf.tpl" >"$SPIRE_AGENT_CONFIG_FILE"
 }
 
-configure_vault_for_spire_upstream() {
+# Shared by both SPIRE overlays: the spire-pki root that SPIRE's
+# UpstreamAuthority signs its intermediate CA against.
+configure_vault_spire_pki() {
   local root_token
-  local spire_token
 
   root_token=$(<"$ROOT_TOKEN_FILE")
 
@@ -560,7 +561,18 @@ configure_vault_for_spire_upstream() {
   if ! vault_exec "VAULT_TOKEN=$root_token vault read spire-pki/cert/ca >/dev/null 2>&1"; then
     vault_exec "VAULT_TOKEN=$root_token vault write spire-pki/root/generate/internal common_name='HashiBank SPIRE Upstream Root' ttl=8760h" >/dev/null
   fi
+  mkdir -p "$(dirname "$SPIRE_UPSTREAM_BOOTSTRAP_BUNDLE_FILE")"
   vault_exec "VAULT_TOKEN=$root_token vault read -field=certificate spire-pki/cert/ca" >"$SPIRE_UPSTREAM_BOOTSTRAP_BUNDLE_FILE"
+}
+
+# Compose overlay: SPIRE server authenticates to Vault with a static token.
+configure_vault_for_spire_upstream() {
+  local root_token
+  local spire_token
+
+  root_token=$(<"$ROOT_TOKEN_FILE")
+
+  configure_vault_spire_pki
 
   if ! vault_exec "VAULT_TOKEN=$root_token vault auth list | grep -q '^${SPIRE_JWT_AUTH_PATH}/'"; then
     vault_exec "VAULT_TOKEN=$root_token vault auth enable -path=${SPIRE_JWT_AUTH_PATH} -passthrough-request-headers=Authorization spiffe" >/dev/null
@@ -754,6 +766,236 @@ X.509-SVID Authentication:
 EOF
 }
 
+# ---------------------------------------------------------------------------
+# SPIRE inside the kind cluster (k8s_psat node attestation, k8s workload
+# attestation, Vault as UpstreamAuthority through Kubernetes auth).
+# ---------------------------------------------------------------------------
+
+SPIRE_K8S_MANIFESTS_DIR="$KIND_MANIFESTS_DIR/spire"
+SPIRE_K8S_SERVER_SERVICE_ACCOUNT="spire-server"
+SPIRE_K8S_UPSTREAM_ROLE="spire-server"
+SPIRE_K8S_VAULT_ROLE="fraud-ops"
+SPIRE_K8S_NODE_ALIAS_ID="spiffe://${SPIRE_TRUST_DOMAIN}/k8s/${KIND_CLUSTER_NAME}/nodes"
+SPIRE_K8S_WORKLOADS=(fraud-scorer fraud-reporter ledger-sync)
+SPIRE_K8S_SERVER_IMAGE="${SPIRE_SERVER_IMAGE:-ghcr.io/spiffe/spire-server:1.16.0}"
+SPIRE_K8S_AGENT_IMAGE="${SPIRE_AGENT_IMAGE:-ghcr.io/spiffe/spire-agent:1.16.0}"
+
+require_spire_k8s_port_mapping() {
+  if docker port "${KIND_CLUSTER_NAME}-control-plane" "${SPIRE_K8S_BUNDLE_NODE_PORT}/tcp" 2>/dev/null | grep -q ":${SPIRE_K8S_BUNDLE_HOST_PORT}\$"; then
+    return 0
+  fi
+
+  cat >&2 <<EOF
+The kind cluster ${KIND_CLUSTER_NAME} was created without the SPIRE bundle
+endpoint port mapping (host ${SPIRE_K8S_BUNDLE_HOST_PORT} -> node ${SPIRE_K8S_BUNDLE_NODE_PORT}).
+Recreate it, then run this action again:
+
+  kind delete cluster --name ${KIND_CLUSTER_NAME}
+  ./scripts/bootstrap.sh
+  ./scripts/bootstrap.sh spire-k8s
+EOF
+  exit 1
+}
+
+# Pull the SPIRE images inside the kind node. `kind load docker-image` fails
+# for multi-platform images held in Docker Desktop's containerd store.
+load_spire_k8s_images() {
+  local node="${KIND_CLUSTER_NAME}-control-plane"
+  local image
+
+  for image in "$SPIRE_K8S_SERVER_IMAGE" "$SPIRE_K8S_AGENT_IMAGE"; do
+    if ! docker exec "$node" crictl inspecti "$image" >/dev/null 2>&1; then
+      docker exec "$node" crictl pull "$image" >/dev/null
+    fi
+  done
+}
+
+publish_spire_k8s_assets() {
+  ensure_demo_server_cert \
+    "spire-server-k8s" \
+    "spire-server.${SPIRE_K8S_NAMESPACE}.svc" \
+    "DNS:host.docker.internal" \
+    "DNS:localhost" \
+    "IP:127.0.0.1"
+
+  kubectl_kind apply -f "$SPIRE_K8S_MANIFESTS_DIR/namespace.yaml" >/dev/null
+  kubectl_kind create namespace "$SPIRE_K8S_WORKLOAD_NAMESPACE" --dry-run=client -o yaml | kubectl_kind apply -f - >/dev/null
+
+  kubectl_kind -n "$SPIRE_K8S_NAMESPACE" create secret tls spire-server-bundle-tls \
+    --cert="$TLS_DIR/spire-server-k8s.crt" \
+    --key="$TLS_DIR/spire-server-k8s.key" \
+    --dry-run=client -o yaml | kubectl_kind apply -f - >/dev/null
+
+  local namespace
+  for namespace in "$SPIRE_K8S_NAMESPACE" "$SPIRE_K8S_WORKLOAD_NAMESPACE"; do
+    kubectl_kind -n "$namespace" create configmap hashibank-root-ca \
+      --from-file=hashibank-root-ca.crt="$ROOT_CA_FILE" \
+      --dry-run=client -o yaml | kubectl_kind apply -f - >/dev/null
+  done
+}
+
+# SPIRE server logs in to Vault with its own service account token. Vault
+# sees one Kubernetes entity for the whole SPIRE deployment.
+configure_vault_spire_k8s_upstream_role() {
+  local root_token
+  local token_audience
+  local audience_arg=""
+
+  root_token=$(<"$ROOT_TOKEN_FILE")
+  token_audience=$(default_kubernetes_token_audience || true)
+  if [[ -n "$token_audience" ]]; then
+    audience_arg="audience=${token_audience}"
+  fi
+
+  vault_exec "VAULT_TOKEN=$root_token vault write auth/kubernetes/role/${SPIRE_K8S_UPSTREAM_ROLE} bound_service_account_names=${SPIRE_K8S_SERVER_SERVICE_ACCOUNT} bound_service_account_namespaces=${SPIRE_K8S_NAMESPACE} alias_name_source=serviceaccount_name ${audience_arg} token_policies=${SPIRE_UPSTREAM_POLICY} token_ttl=1h" >/dev/null
+}
+
+# One SPIFFE auth mount accepts both X.509-SVIDs (mTLS) and JWT-SVIDs
+# (Authorization header). Either way the entity alias is the SPIFFE ID.
+configure_vault_spire_k8s_auth() {
+  local root_token
+
+  root_token=$(<"$ROOT_TOKEN_FILE")
+
+  if ! vault_exec "VAULT_TOKEN=$root_token vault auth list | grep -q '^${SPIRE_K8S_AUTH_PATH}/'"; then
+    vault_exec "VAULT_TOKEN=$root_token vault auth enable -path=${SPIRE_K8S_AUTH_PATH} -passthrough-request-headers=Authorization spiffe" >/dev/null
+  fi
+
+  vault_exec "VAULT_TOKEN=$root_token vault write auth/${SPIRE_K8S_AUTH_PATH}/config trust_domain=${SPIRE_TRUST_DOMAIN} profile=https_web_bundle endpoint_url=${SPIRE_K8S_BUNDLE_ENDPOINT_URL} endpoint_root_ca_truststore_pem=@/vault/config/tls/hashibank-root-ca.crt audience=${SPIRE_JWT_AUDIENCE}" >/dev/null
+  vault_exec "VAULT_TOKEN=$root_token vault write auth/${SPIRE_K8S_AUTH_PATH}/role/${SPIRE_K8S_VAULT_ROLE} display_name=${SPIRE_K8S_VAULT_ROLE} token_type=batch token_ttl=15m token_policies=access-spire-demo workload_id_patterns='ns/${SPIRE_K8S_WORKLOAD_NAMESPACE}/sa/*'" >/dev/null
+}
+
+apply_spire_k8s_control_plane() {
+  kubectl_kind apply -k "$SPIRE_K8S_MANIFESTS_DIR" >/dev/null
+  kubectl_kind -n "$SPIRE_K8S_NAMESPACE" rollout status statefulset/spire-server --timeout=180s >/dev/null
+  kubectl_kind -n "$SPIRE_K8S_NAMESPACE" rollout status daemonset/spire-agent --timeout=180s >/dev/null
+}
+
+spire_k8s_entry_exists() {
+  local spiffe_id="$1"
+
+  spire_k8s_server_exec entry show -socketPath "$SPIRE_SERVER_SOCKET_PATH" -spiffeID "$spiffe_id" 2>/dev/null \
+    | grep -q "^Entry ID"
+}
+
+# Registration entries stay explicit (no controller) so the selectors are
+# visible in the demo. Production clusters use spire-controller-manager.
+create_spire_k8s_entries() {
+  local sa
+  local spiffe_id
+
+  if ! spire_k8s_entry_exists "$SPIRE_K8S_NODE_ALIAS_ID"; then
+    spire_k8s_server_exec entry create \
+      -socketPath "$SPIRE_SERVER_SOCKET_PATH" \
+      -node \
+      -spiffeID "$SPIRE_K8S_NODE_ALIAS_ID" \
+      -selector "k8s_psat:cluster:${KIND_CLUSTER_NAME}" >/dev/null
+  fi
+
+  for sa in "${SPIRE_K8S_WORKLOADS[@]}"; do
+    spiffe_id="spiffe://${SPIRE_TRUST_DOMAIN}/ns/${SPIRE_K8S_WORKLOAD_NAMESPACE}/sa/${sa}"
+    if spire_k8s_entry_exists "$spiffe_id"; then
+      continue
+    fi
+    spire_k8s_server_exec entry create \
+      -socketPath "$SPIRE_SERVER_SOCKET_PATH" \
+      -parentID "$SPIRE_K8S_NODE_ALIAS_ID" \
+      -spiffeID "$spiffe_id" \
+      -selector "k8s:ns:${SPIRE_K8S_WORKLOAD_NAMESPACE}" \
+      -selector "k8s:sa:${sa}" \
+      -x509SVIDTTL 900 \
+      -jwtSVIDTTL 900 >/dev/null
+  done
+}
+
+apply_spire_k8s_workloads() {
+  kubectl_kind apply -f "$KIND_MANIFESTS_DIR/fraud-ops.yaml" >/dev/null
+  kubectl_kind -n "$SPIRE_K8S_WORKLOAD_NAMESPACE" wait --for=condition=Ready pod/fraud-scorer --timeout=180s >/dev/null
+  kubectl_kind -n "$SPIRE_K8S_WORKLOAD_NAMESPACE" rollout status deployment/ledger-sync --timeout=180s >/dev/null
+}
+
+wait_for_spire_k8s_workload_identity() {
+  for _ in $(seq 1 60); do
+    if spire_k8s_workload_exec fraud-scorer "spire-agent api fetch x509 -socketPath ${SPIRE_K8S_AGENT_SOCKET_PATH} >/dev/null" >/dev/null 2>&1; then
+      return 0
+    fi
+    sleep 2
+  done
+
+  echo "Timed out waiting for fraud-scorer to receive an X.509-SVID from SPIRE" >&2
+  return 1
+}
+
+bootstrap_spire_k8s() {
+  local root_token
+
+  ensure_base_bootstrap
+  require_spire_k8s_port_mapping
+  root_token=$(<"$ROOT_TOKEN_FILE")
+
+  echo "Starting Postgres for the SPIRE database brokering proof..."
+  compose up -d postgres-hashibank >/dev/null 2>&1
+  wait_for_postgres
+
+  echo "Configuring Vault as SPIRE's upstream root (spire-pki, Kubernetes auth role)..."
+  configure_vault_spire_pki
+  configure_vault_spire_k8s_upstream_role
+  configure_vault_spire_database_access "$root_token"
+
+  echo "Deploying SPIRE server and agent into ${KIND_CLUSTER_NAME}..."
+  load_spire_k8s_images
+  publish_spire_k8s_assets
+  apply_spire_k8s_control_plane
+  wait_for_spire_k8s_bundle_endpoint
+
+  echo "Configuring Vault SPIFFE auth (auth/${SPIRE_K8S_AUTH_PATH}) to trust the SPIRE bundle..."
+  configure_vault_spire_k8s_auth
+
+  echo "Registering fraud-ops workloads and starting them..."
+  create_spire_k8s_entries
+  apply_spire_k8s_workloads
+  wait_for_spire_k8s_workload_identity
+
+  cat <<EOF
+
+SPIRE is running inside the kind cluster.
+
+  Trust domain:      ${SPIRE_TRUST_DOMAIN}
+  Upstream root:     Vault spire-pki (SPIRE server logs in with Kubernetes auth)
+  Bundle endpoint:   ${SPIRE_K8S_BUNDLE_HOST_ADDR}
+  Vault auth mount:  auth/${SPIRE_K8S_AUTH_PATH} (X.509-SVID and JWT-SVID)
+
+Status:
+  ./scripts/bootstrap.sh spire-k8s-status
+EOF
+}
+
+show_spire_k8s_status() {
+  local kubectl_prefix="KUBECONFIG=runtime/kind/kubeconfig kubectl"
+  local vault_prefix="VAULT_ADDR=${VAULT_HOST_ADDR} VAULT_CACERT=config/tls/hashibank-root-ca.crt VAULT_TOKEN=\$(cat runtime/hashibank-vault/root-token)"
+
+  show_command_output \
+    "SPIRE control plane" \
+    "kubectl -n ${SPIRE_K8S_NAMESPACE} get statefulset,daemonset,svc" \
+    "${kubectl_prefix} -n ${SPIRE_K8S_NAMESPACE} get statefulset,daemonset,svc"
+  show_command_output \
+    "Attested agents (k8s_psat)" \
+    "spire-server agent list" \
+    "${kubectl_prefix} -n ${SPIRE_K8S_NAMESPACE} exec ${SPIRE_K8S_SERVER_POD} -c spire-server -- /opt/spire/bin/spire-server agent list -socketPath ${SPIRE_SERVER_SOCKET_PATH}"
+  show_command_output \
+    "Registration entries" \
+    "spire-server entry show" \
+    "${kubectl_prefix} -n ${SPIRE_K8S_NAMESPACE} exec ${SPIRE_K8S_SERVER_POD} -c spire-server -- /opt/spire/bin/spire-server entry show -socketPath ${SPIRE_SERVER_SOCKET_PATH}"
+  show_command_output \
+    "Vault SPIFFE auth config" \
+    "vault read auth/${SPIRE_K8S_AUTH_PATH}/config" \
+    "${vault_prefix} vault read auth/${SPIRE_K8S_AUTH_PATH}/config"
+  show_command_output \
+    "Vault SPIFFE auth role" \
+    "vault read auth/${SPIRE_K8S_AUTH_PATH}/role/${SPIRE_K8S_VAULT_ROLE}" \
+    "${vault_prefix} vault read auth/${SPIRE_K8S_AUTH_PATH}/role/${SPIRE_K8S_VAULT_ROLE}"
+}
+
 case "$ACTION" in
   up|bootstrap)
     bootstrap_base
@@ -770,11 +1012,21 @@ case "$ACTION" in
     ensure_spire_services_running
     show_spire_status
     ;;
+  spire-k8s)
+    require_local_k8s_tooling
+    bootstrap_spire_k8s
+    ;;
+  spire-k8s-status)
+    require_spire_k8s_bootstrap
+    show_spire_k8s_status
+    ;;
   *)
     cat >&2 <<EOF
 Usage:
   ./scripts/bootstrap.sh
   ./scripts/bootstrap.sh review
+  ./scripts/bootstrap.sh spire-k8s
+  ./scripts/bootstrap.sh spire-k8s-status
   ./scripts/bootstrap.sh spire
   ./scripts/bootstrap.sh spire-status
 EOF
