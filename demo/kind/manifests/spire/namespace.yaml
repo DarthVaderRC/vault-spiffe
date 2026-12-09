@@ -1,0 +1,12 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: spire-system
+---
+# The server's k8sbundle notifier keeps this ConfigMap current with the
+# trust bundle (Vault spire-pki root plus SPIRE CA). Agents bootstrap from it.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: spire-bundle
+  namespace: spire-system

@@ -23,26 +23,6 @@ PERF_VAULT_HOST_ADDR="https://localhost:${PERF_VAULT_HOST_PORT}"
 PERF_VAULT_RUNTIME_DIR="$RUNTIME_DIR/hashibank-vault-perf"
 PERF_VAULT_RUNTIME_STORAGE_DIR="$PERF_VAULT_RUNTIME_DIR/raft"
 PERF_ROOT_TOKEN_FILE="$PERF_VAULT_RUNTIME_DIR/root-token"
-SPIRE_SERVER_SERVICE="spire-server"
-SPIRE_AGENT_SERVICE="spire-agent"
-SPIRE_CLIENT_SERVICE="hashibank-spire-client"
-SPIRE_BUNDLE_ENDPOINT_HOST_PORT="${SPIRE_BUNDLE_ENDPOINT_HOST_PORT:-18443}"
-SPIRE_BUNDLE_ENDPOINT_HOST_ADDR="https://localhost:${SPIRE_BUNDLE_ENDPOINT_HOST_PORT}"
-SPIRE_RUNTIME_DIR="$RUNTIME_DIR/spire"
-SPIRE_SERVER_RUNTIME_DIR="$SPIRE_RUNTIME_DIR/server"
-SPIRE_SERVER_DATA_DIR="$SPIRE_SERVER_RUNTIME_DIR/data"
-SPIRE_SERVER_SOCKET_DIR="$SPIRE_SERVER_RUNTIME_DIR/socket"
-SPIRE_SERVER_ENV_FILE="$SPIRE_SERVER_RUNTIME_DIR/server.env"
-SPIRE_SERVER_SOCKET_PATH="/run/spire/server/private/api.sock"
-SPIRE_AGENT_RUNTIME_DIR="$SPIRE_RUNTIME_DIR/agent"
-SPIRE_AGENT_DATA_DIR="$SPIRE_AGENT_RUNTIME_DIR/data"
-SPIRE_AGENT_BOOTSTRAP_DIR="$SPIRE_AGENT_RUNTIME_DIR/bootstrap"
-SPIRE_AGENT_BOOTSTRAP_BUNDLE_FILE="$SPIRE_AGENT_BOOTSTRAP_DIR/bootstrap-trust-bundle.pem"
-SPIRE_AGENT_SOCKET_DIR="$SPIRE_AGENT_RUNTIME_DIR/socket"
-SPIRE_AGENT_CONFIG_FILE="$SPIRE_AGENT_RUNTIME_DIR/agent.conf"
-SPIRE_AGENT_SOCKET_PATH="/run/spire/agent/public/api.sock"
-SPIRE_CLIENT_UID="10001"
-FRAUD_WEB_PORT="${HASHIBANK_FRAUD_WEB_PORT:-18081}"
 ASSISTANT_WEB_PORT="${HASHIBANK_ASSISTANT_WEB_PORT:-18082}"
 KIND_CLUSTER_NAME="${KIND_CLUSTER_NAME:-vault-spiffe}"
 KIND_API_PORT="${KIND_API_PORT:-16443}"
@@ -56,6 +36,17 @@ K8S_REVIEWER_SERVICE_ACCOUNT="${K8S_REVIEWER_SERVICE_ACCOUNT:-vault-auth-reviewe
 K8S_PAYMENTS_SERVICE_ACCOUNT="${K8S_PAYMENTS_SERVICE_ACCOUNT:-payments-api}"
 K8S_MTLS_BACKEND_SERVICE_ACCOUNT="${K8S_MTLS_BACKEND_SERVICE_ACCOUNT:-mtls-backend}"
 K8S_ASSISTANT_SERVICE_ACCOUNT="${K8S_ASSISTANT_SERVICE_ACCOUNT:-relationship-assistant}"
+# SPIRE running inside the kind cluster (./scripts/bootstrap.sh spire-k8s).
+SPIRE_K8S_NAMESPACE="spire-system"
+SPIRE_K8S_SERVER_POD="spire-server-0"
+SPIRE_SERVER_SOCKET_PATH="/run/spire/server/private/api.sock"
+SPIRE_K8S_WORKLOAD_NAMESPACE="fraud-ops"
+SPIRE_K8S_AGENT_SOCKET_PATH="/run/spire/sockets/agent.sock"
+SPIRE_K8S_BUNDLE_NODE_PORT="30843"
+SPIRE_K8S_BUNDLE_HOST_PORT="${SPIRE_K8S_BUNDLE_HOST_PORT:-18444}"
+SPIRE_K8S_BUNDLE_HOST_ADDR="https://localhost:${SPIRE_K8S_BUNDLE_HOST_PORT}"
+SPIRE_K8S_BUNDLE_ENDPOINT_URL="https://host.docker.internal:${SPIRE_K8S_BUNDLE_HOST_PORT}"
+SPIRE_K8S_AUTH_PATH="${SPIRE_K8S_AUTH_PATH:-spire}"
 
 command_exists() {
   command -v "$1" >/dev/null 2>&1
@@ -147,58 +138,52 @@ vault_exec() {
   vault_exec_service "$VAULT_SERVICE" "$@"
 }
 
-spire_server_exec() {
-  compose exec -T "$SPIRE_SERVER_SERVICE" /opt/spire/bin/spire-server "$@"
+kubectl_kind() {
+  KUBECONFIG="$KUBECONFIG_HOST_FILE" kubectl "$@"
 }
 
-spire_agent_exec() {
-  compose exec -T "$SPIRE_AGENT_SERVICE" /opt/spire/bin/spire-agent "$@"
+spire_k8s_server_exec() {
+  kubectl_kind -n "$SPIRE_K8S_NAMESPACE" exec "$SPIRE_K8S_SERVER_POD" -c spire-server -- /opt/spire/bin/spire-server "$@"
 }
 
-spire_client_exec() {
-  compose exec -T "$SPIRE_CLIENT_SERVICE" bash -lc "$*"
+spire_k8s_agent_exec() {
+  kubectl_kind -n "$SPIRE_K8S_NAMESPACE" exec ds/spire-agent -c spire-agent -- /opt/spire/bin/spire-agent "$@"
+}
+
+# Run a shell command inside a fraud-ops workload. $1 is a pod name or a
+# kind/name reference such as deploy/ledger-sync.
+spire_k8s_workload_exec() {
+  local target="$1"
+  shift
+  kubectl_kind -n "$SPIRE_K8S_WORKLOAD_NAMESPACE" exec "$target" -c workload -- bash -lc "$*"
+}
+
+wait_for_spire_k8s_bundle_endpoint() {
+  for _ in $(seq 1 60); do
+    if curl --silent --fail --cacert "$ROOT_CA_FILE" "$SPIRE_K8S_BUNDLE_HOST_ADDR/" >/dev/null 2>&1; then
+      return 0
+    fi
+    sleep 2
+  done
+
+  echo "Timed out waiting for the in-cluster SPIRE bundle endpoint at $SPIRE_K8S_BUNDLE_HOST_ADDR" >&2
+  return 1
+}
+
+require_spire_k8s_bootstrap() {
+  if [[ -f "$ROOT_TOKEN_FILE" && -f "$KUBECONFIG_HOST_FILE" ]] \
+    && kubectl_kind -n "$SPIRE_K8S_NAMESPACE" get statefulset spire-server >/dev/null 2>&1; then
+    return 0
+  fi
+
+  echo "SPIRE is not running in the kind cluster. Run ./scripts/bootstrap.sh spire-k8s first." >&2
+  return 1
 }
 
 wait_for_vault_service() {
   local service="$1"
 
   wait_for_https "$service" "$(vault_service_host_addr "$service")"
-}
-
-wait_for_spire_server_api() {
-  for _ in $(seq 1 60); do
-    if spire_server_exec bundle show -socketPath "$SPIRE_SERVER_SOCKET_PATH" -output json >/dev/null 2>&1; then
-      return 0
-    fi
-    sleep 2
-  done
-
-  echo "Timed out waiting for SPIRE server API" >&2
-  return 1
-}
-
-wait_for_spire_agent_api() {
-  for _ in $(seq 1 60); do
-    if spire_agent_exec healthcheck -socketPath "$SPIRE_AGENT_SOCKET_PATH" >/dev/null 2>&1; then
-      return 0
-    fi
-    sleep 2
-  done
-
-  echo "Timed out waiting for SPIRE agent API" >&2
-  return 1
-}
-
-wait_for_spire_bundle_endpoint() {
-  for _ in $(seq 1 60); do
-    if curl --silent --fail --cacert "$ROOT_CA_FILE" "$SPIRE_BUNDLE_ENDPOINT_HOST_ADDR/" >/dev/null 2>&1; then
-      return 0
-    fi
-    sleep 2
-  done
-
-  echo "Timed out waiting for $SPIRE_SERVER_SERVICE bundle endpoint at $SPIRE_BUNDLE_ENDPOINT_HOST_ADDR" >&2
-  return 1
 }
 
 wait_for_https() {
@@ -217,8 +202,12 @@ wait_for_https() {
 }
 
 wait_for_postgres() {
+  # On a fresh volume the image's init scripts run on a temporary server that
+  # listens only on the Unix socket, so a socket check can pass before the
+  # hashibank database exists. Require TCP and a real query instead.
   for _ in $(seq 1 60); do
-    if compose exec -T postgres-hashibank pg_isready -U postgres -d hashibank >/dev/null 2>&1; then
+    if compose exec -T postgres-hashibank pg_isready -h 127.0.0.1 -U postgres -d hashibank >/dev/null 2>&1 \
+      && compose exec -T postgres-hashibank psql -h 127.0.0.1 -U postgres -d hashibank -tAc 'SELECT 1' >/dev/null 2>&1; then
       return 0
     fi
     sleep 2
@@ -371,15 +360,6 @@ ensure_hashibank_demo_bootstrap() {
 
   echo "Bootstrapping hashibank-vault for the demo environment..."
   HASHIBANK_DEMO_NO_PAUSE=1 "$SCRIPTS_DIR/bootstrap.sh"
-}
-
-require_spire_overlay_bootstrap() {
-  if [[ -f "$ROOT_TOKEN_FILE" && -f "$SPIRE_AGENT_CONFIG_FILE" && -f "$SPIRE_AGENT_BOOTSTRAP_BUNDLE_FILE" ]]; then
-    return 0
-  fi
-
-  echo "SPIRE overlay is not bootstrapped. Run ./scripts/bootstrap.sh spire first." >&2
-  return 1
 }
 
 initialise_and_unseal_vault_service() {

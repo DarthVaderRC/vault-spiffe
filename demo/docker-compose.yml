@@ -2,7 +2,7 @@ name: vault-spiffe-demo
 
 services:
   hashibank-vault:
-    image: ${VAULT_ENTERPRISE_IMAGE:-hashicorp/vault-enterprise:2.0.0-ent}
+    image: ${VAULT_ENTERPRISE_IMAGE:-hashicorp/vault-enterprise:2.2.2-ent}
     user: "0:0"
     cap_add:
       - IPC_LOCK
@@ -23,7 +23,7 @@ services:
       - ./runtime:/vault/runtime
 
   hashibank-vault-perf:
-    image: ${VAULT_ENTERPRISE_IMAGE:-hashicorp/vault-enterprise:2.0.0-ent}
+    image: ${VAULT_ENTERPRISE_IMAGE:-hashicorp/vault-enterprise:2.2.2-ent}
     user: "0:0"
     cap_add:
       - IPC_LOCK
@@ -43,66 +43,11 @@ services:
       - ./runtime/hashibank-vault-perf/raft:/vault/raft
       - ./runtime:/vault/runtime
 
-  spire-server:
-    image: ${SPIRE_SERVER_IMAGE:-ghcr.io/spiffe/spire-server:1.12.5}
-    user: "0:0"
-    depends_on:
-      - hashibank-vault
-    command:
-      - -config
-      - /opt/spire/conf/server.conf
-    environment:
-      VAULT_ADDR: https://hashibank-vault:8200
-      VAULT_CACERT: /opt/spire/certs/hashibank-root-ca.crt
-      VAULT_TOKEN: ${SPIRE_VAULT_TOKEN:-}
-    ports:
-      - "${SPIRE_BUNDLE_ENDPOINT_HOST_PORT:-18443}:8443"
-    volumes:
-      - ./config/spire/server.conf:/opt/spire/conf/server.conf:ro
-      - ./config/tls:/opt/spire/certs:ro
-      - ./runtime/spire/server/data:/var/lib/spire/server/.data
-
-  spire-agent:
-    image: ${SPIRE_AGENT_IMAGE:-ghcr.io/spiffe/spire-agent:1.12.5}
-    user: "0:0"
-    pid: "host"
-    depends_on:
-      - spire-server
-    command:
-      - -config
-      - /opt/spire/conf/agent.conf
-    volumes:
-      - ./runtime/spire/agent/agent.conf:/opt/spire/conf/agent.conf:ro
-      - ./runtime/spire/agent/bootstrap:/opt/spire/bootstrap:ro
-      - ./runtime/spire/agent/data:/var/lib/spire/agent/.data
-      - /var/run/docker.sock:/var/run/docker.sock
-      - spire-agent-socket:/run/spire/agent/public
-
-  hashibank-spire-client:
-    build:
-      context: .
-      dockerfile: tools/Dockerfile
-      args:
-        VAULT_CLI_IMAGE: ${VAULT_ENTERPRISE_IMAGE:-hashicorp/vault-enterprise:2.0.0-ent}
-        SPIRE_SERVER_IMAGE: ${SPIRE_SERVER_IMAGE:-ghcr.io/spiffe/spire-server:1.12.5}
-        SPIRE_AGENT_IMAGE: ${SPIRE_AGENT_IMAGE:-ghcr.io/spiffe/spire-agent:1.12.5}
-    user: "10001:10001"
-    pid: "host"
-    depends_on:
-      - spire-agent
-    labels:
-      org.hashibank.spire-role: vault-spire-client
-    command:
-      - bash
-      - -lc
-      - sleep infinity
-    working_dir: /workspace/demo
-    volumes:
-      - ../:/workspace
-      - spire-agent-socket:/run/spire/agent/public
-
   postgres-hashibank:
     image: postgres:16-alpine
+    # Loopback only. Pods in kind reach it through host.docker.internal.
+    ports:
+      - "127.0.0.1:${HASHIBANK_POSTGRES_HOST_PORT:-15432}:5432"
     environment:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: postgrespw
@@ -110,21 +55,6 @@ services:
     volumes:
       - ./db/init:/docker-entrypoint-initdb.d:ro
       - ./runtime/postgres:/var/lib/postgresql/data
-
-  hashibank-fraud-web:
-    build:
-      context: .
-      dockerfile: apps/hashibank-fraud-web/Dockerfile
-    depends_on:
-      - hashibank-vault
-      - postgres-hashibank
-    environment:
-      HASHIBANK_DEMO_SCENARIO: ${HASHIBANK_DEMO_SCENARIO:-fraud}
-    ports:
-      - "${HASHIBANK_FRAUD_WEB_PORT:-18081}:8080"
-    volumes:
-      - ./config/tls:/workspace/tls:ro
-      - ./runtime:/workspace/runtime
 
   hashibank-assistant:
     build:
@@ -145,9 +75,9 @@ services:
       context: .
       dockerfile: tools/Dockerfile
       args:
-        VAULT_CLI_IMAGE: ${VAULT_ENTERPRISE_IMAGE:-hashicorp/vault-enterprise:2.0.0-ent}
-        SPIRE_SERVER_IMAGE: ${SPIRE_SERVER_IMAGE:-ghcr.io/spiffe/spire-server:1.12.5}
-        SPIRE_AGENT_IMAGE: ${SPIRE_AGENT_IMAGE:-ghcr.io/spiffe/spire-agent:1.12.5}
+        VAULT_CLI_IMAGE: ${VAULT_ENTERPRISE_IMAGE:-hashicorp/vault-enterprise:2.2.2-ent}
+        SPIRE_SERVER_IMAGE: ${SPIRE_SERVER_IMAGE:-ghcr.io/spiffe/spire-server:1.16.0}
+        SPIRE_AGENT_IMAGE: ${SPIRE_AGENT_IMAGE:-ghcr.io/spiffe/spire-agent:1.16.0}
     command:
       - bash
       - -lc
@@ -155,6 +85,3 @@ services:
     working_dir: /workspace/demo
     volumes:
       - ../:/workspace
-
-volumes:
-  spire-agent-socket:

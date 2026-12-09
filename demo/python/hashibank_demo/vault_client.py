@@ -110,24 +110,6 @@ def issue_certificate(
     return data["data"]
 
 
-def spiffe_login_jwt(
-    base_url: str,
-    ca_cert: str,
-    *,
-    mount_path: str,
-    role: str,
-    svid: str,
-) -> dict[str, Any]:
-    data = _request(
-        "POST",
-        f"{base_url}/v1/auth/{mount_path}/login",
-        ca_cert,
-        headers={"Authorization": f"Bearer {svid}"},
-        payload={"role": role, "type": "jwt"},
-    )
-    return data["auth"]
-
-
 def spiffe_login_x509(
     base_url: str,
     ca_cert: str,
@@ -165,14 +147,6 @@ def decode_unverified_jwt(token: str) -> dict[str, Any]:
             "verify_aud": False,
         },
     )
-
-
-def jwt_has_expired(token: str, *, leeway_seconds: int = 0) -> bool:
-    claims = decode_unverified_jwt(token)
-    exp = claims.get("exp")
-    if not isinstance(exp, (int, float)):
-        return False
-    return datetime.now(timezone.utc) >= datetime.fromtimestamp(exp, tz=timezone.utc) - timedelta(seconds=leeway_seconds)
 
 
 def fetch_oidc_configuration(base_url: str, ca_cert: str) -> dict[str, Any]:

@@ -297,6 +297,7 @@
     }
     .callout.identity { border-left-color: var(--purple); background: var(--purple-wash); }
     .callout.risk { border-left-color: var(--orange); background: var(--orange-wash); }
+    .svg-frame img.diagram { display: block; width: 100%; height: auto; }
     .callout.success { border-left-color: var(--green); background: var(--green-wash); }
     .callout strong { font-weight: 600; }
 
@@ -679,12 +680,14 @@
       <nav class="chapters-nav" aria-label="Chapters">
         <a href="#problem">01 Problem</a>
         <a href="#foundations">02 Foundations</a>
-        <a href="#mtls">03 Zero-trust mTLS</a>
-        <a href="#jwt">04 Cross-network JWT</a>
-        <a href="#spire-jwt">05 SPIRE to Vault</a>
-        <a href="#upstream-authority">06 Upstream Authority</a>
-        <a href="#aws-extension">07 AWS Extension</a>
-        <a href="#runbook">08 Runbook</a>
+        <a href="#spire-attestation">03 A · Attestation</a>
+        <a href="#spire-agent">04 B · No app code</a>
+        <a href="#jwt">05 C · Vault JWT-SVID</a>
+        <a href="#mtls">06 E · Vault mTLS</a>
+        <a href="#identity-at-scale">07 D · At scale</a>
+        <a href="#jit">08 F · JIT credentials</a>
+        <a href="#aws-extension">09 AWS Extension</a>
+        <a href="#runbook">10 Runbook</a>
       </nav>
       <div class="header-actions">
         <button class="btn-ghost" id="openSearch" type="button">Search<kbd>/</kbd></button>
@@ -710,7 +713,7 @@
       <div class="svg-frame">
         <svg viewBox="0 0 1080 500" role="img" aria-labelledby="hero-title hero-desc">
           <title id="hero-title">HashiBank workload identity architecture</title>
-          <desc id="hero-desc">Inline architecture visual showing Vault Enterprise at the center of the kind-based workload identity flows and the optional SPIRE overlay.</desc>
+          <desc id="hero-desc">Inline architecture visual showing Vault Enterprise at the center of the Kubernetes workload identity flows, with SPIRE running in the same kind cluster.</desc>
           <defs>
             <pattern id="hero-grid" width="16" height="16" patternUnits="userSpaceOnUse">
               <circle cx="2" cy="2" r="0.8" fill="#161616" opacity="0.05"/>
@@ -727,7 +730,7 @@
           <rect x="10" y="10" width="1060" height="480" rx="18" fill="none" stroke="#e0e0e0"/>
 
           <text x="38" y="48" class="sv-eyebrow">HashiBank demo architecture</text>
-          <text x="38" y="78" class="sv-title">Vault Enterprise on Kubernetes with SPIRE as overlay</text>
+          <text x="38" y="78" class="sv-title">Vault Enterprise with SPIRE in the kind cluster</text>
 
           <rect x="30" y="112" width="690" height="338" rx="18" fill="#f6f2ff" stroke="#8a3ffc" stroke-width="2"/>
           <text x="54" y="140" class="sv-panel-label">VAULT-NATIVE FLOWS · hashibank.demo</text>
@@ -775,22 +778,22 @@
           <text x="566" y="350" class="sv-edge">JWT-SVID</text>
 
           <rect x="744" y="112" width="306" height="338" rx="18" fill="#fff2e8" stroke="#ff832b" stroke-width="2" stroke-dasharray="8 6"/>
-          <text x="768" y="140" class="sv-panel-label">SPIRE FLOWS · spire.hashibank.demo</text>
+          <text x="768" y="140" class="sv-panel-label">SPIRE IN KIND · spire.hashibank.demo</text>
 
           <g class="svg-hotspot" data-node="spire-server" tabindex="0" role="button">
             <rect x="770" y="174" width="134" height="68" rx="8" fill="#ff832b" filter="url(#hero-shadow)"/>
             <text x="837" y="200" text-anchor="middle" class="sv-node-eyebrow">CONTROL PLANE</text>
-            <text x="837" y="224" text-anchor="middle" class="sv-node-title" style="font-size:13px">Spire-Server</text>
+            <text x="837" y="224" text-anchor="middle" class="sv-node-title" style="font-size:13px">spire-server</text>
           </g>
           <g class="svg-hotspot" data-node="spire-agent" tabindex="0" role="button">
             <rect x="770" y="292" width="124" height="68" rx="8" fill="#1192e8" filter="url(#hero-shadow)"/>
             <text x="832" y="318" text-anchor="middle" class="sv-node-eyebrow">AGENT</text>
             <text x="832" y="342" text-anchor="middle" class="sv-node-title" style="font-size:13px">spire-agent</text>
           </g>
-          <g class="svg-hotspot" data-node="spire-client" tabindex="0" role="button">
+          <g class="svg-hotspot" data-node="fraud-ops" tabindex="0" role="button">
             <rect x="916" y="292" width="110" height="68" rx="8" fill="#8a3ffc" filter="url(#hero-shadow)"/>
-            <text x="971" y="318" text-anchor="middle" class="sv-node-eyebrow">WORKLOAD</text>
-            <text x="971" y="342" text-anchor="middle" class="sv-node-title" style="font-size:13px">spire client</text>
+            <text x="971" y="318" text-anchor="middle" class="sv-node-eyebrow">WORKLOADS</text>
+            <text x="971" y="342" text-anchor="middle" class="sv-node-title" style="font-size:13px">fraud-ops pods</text>
           </g>
           <g class="svg-hotspot" data-node="fraud-db" tabindex="0" role="button">
             <rect x="770" y="386" width="124" height="42" rx="8" fill="#ff832b" filter="url(#hero-shadow)"/>
@@ -800,7 +803,7 @@
           <path d="M950,292 C896,232 770,212 540,222" fill="none" stroke="#6f6f6f" stroke-width="1.6" stroke-dasharray="7 5" marker-end="url(#hero-arrow)"/>
           <path d="M540,244 C658,268 734,266 770,214" fill="none" stroke="#ff832b" stroke-width="1.8" stroke-dasharray="7 5" marker-end="url(#hero-arrow)"/>
           <path d="M970,360 C946,382 906,394 894,398" fill="none" stroke="#6f6f6f" stroke-width="1.6" marker-end="url(#hero-arrow)"/>
-          <text x="840" y="275" class="sv-edge">JWT-SVID → Vault auth</text>
+          <text x="840" y="275" class="sv-edge">SVID → auth/spire</text>
           <text x="610" y="275" class="sv-edge">spire-pki → Upstream Authority</text>
 
           <circle class="particle" r="3.4" fill="#ff832b" opacity="0">
@@ -823,12 +826,12 @@
         <article class="card">
           <div class="card-tag">Identity</div>
           <h3 class="card-title">Identity proves who the workload is.</h3>
-          <p>In this repo, that trusted input comes from Kubernetes service account tokens on the default path or from SPIRE-issued JWT-SVIDs on the overlay path.</p>
+          <p>In this repo, that trusted input comes from Kubernetes service account tokens or from SPIRE, which attests each pod and issues it an X.509-SVID or a JWT-SVID.</p>
         </article>
         <article class="card">
           <div class="card-tag">Authorization</div>
           <h3 class="card-title">Authorization decides what that workload can do.</h3>
-          <p>That is where Vault acts as an identity broker 0 not as a generic token vending machine, but as the control plane that maps trusted identity to policy-backed outcomes.</p>
+          <p>That is where Vault acts as an identity broker: not as a generic token vending machine, but as the control plane that maps trusted identity to policy-backed outcomes.</p>
         </article>
         <article class="card">
           <div class="card-tag">Proof</div>
@@ -849,7 +852,7 @@
         <article class="card">
           <div class="card-tag">Default path</div>
           <h3 class="card-title">Vault Enterprise + Kubernetes</h3>
-          <p>The demo deployes a Vault Cluster in Docker Compose, adds a local kind cluster, and configures <span class="node" data-node="auth-kubernetes" role="button" tabindex="0">auth/kubernetes</span> against a real Kubernetes API.</p>
+          <p>The demo deploys a Vault cluster in Docker Compose, adds a local kind cluster, and configures <span class="node" data-node="auth-kubernetes" role="button" tabindex="0">auth/kubernetes</span> against a real Kubernetes API.</p>
         </article>
         <article class="card">
           <div class="card-tag">Artifact fit</div>
@@ -859,7 +862,7 @@
         <article class="card">
           <div class="card-tag">Boundary</div>
           <h3 class="card-title">SPIRE enters when workload attestation matters.</h3>
-          <p>The overlay shows where Vault and SPIRE fit together cleanly. It does not pretend Vault replaces SPIRE’s workload attestation model.</p>
+          <p>SPIRE runs in the kind cluster and attests nodes and pods. Vault does not replace that: it is SPIRE’s root of trust, the relying party for its SVIDs and the broker of the access that follows.</p>
         </article>
       </div>
 
@@ -872,95 +875,92 @@
         <article class="card">
           <div class="card-tag">Trust domains</div>
           <h3 class="card-title">The repo uses two trust domains on purpose.</h3>
-          <p><code class="inline">hashibank.demo</code> belongs to the Vault-native path. <code class="inline">spire.hashibank.demo</code> belongs to the SPIRE overlay. That keeps the trust bundles honest.</p>
+          <p><code class="inline">hashibank.demo</code> belongs to the Vault-native path. <code class="inline">spire.hashibank.demo</code> belongs to identities SPIRE issues. That keeps the trust bundles honest.</p>
         </article>
+      </div>
+
+      <div class="svg-frame subsection">
+        <img class="diagram" src="assets/demo-architecture.png" alt="Demo architecture: Vault and Postgres in Docker Compose on the host; SPIRE server and agent, the fraud-ops workloads and the Vault-only workloads in a kind cluster">
+        <div class="svg-caption">Six scenarios run on this one environment. A, B and D use SPIRE in the cluster; C, E and F use Vault-issued identity and credentials from Kubernetes auth.</div>
       </div>
     </section>
 
-    <section class="chapter" id="mtls" data-label="Zero-trust mTLS">
-      <span class="chapter-num">03 · Zero-trust mTLS</span>
-      <h2>Scenario 1 is not “one client cert.” It is two microservices proving each other’s SPIFFE IDs before a payment response is returned.</h2>
-      <p class="lede">The scenario gets more realistic when both sides authenticate to Vault with Kubernetes auth, both receive short-lived X.509 identities, and both participate in the trust decision. That is the difference between a certificate demo and a zero-trust service boundary.</p>
+    <section class="chapter" id="spire-attestation" data-label="A · Attestation">
+      <span class="chapter-num">03 · A · Attestation to access</span>
+      <h2>Scenario A: SPIRE attests the pod, Vault is its root of trust, and the SVID becomes a database login.</h2>
+      <p class="lede">SPIRE runs in the kind cluster. It attests the node with <code class="inline">k8s_psat</code> and the pod with the <code class="inline">k8s</code> workload attestor, then issues <code class="inline">fraud-scorer</code> an X.509-SVID. That certificate chains to the Vault <code class="inline">spire-pki</code> root, logs in to <code class="inline">auth/spire</code> over mutual TLS, and Vault returns a short-lived Postgres user.</p>
 
       <div class="chip-row">
-        <button class="node" data-node="payments-api" type="button">payments-api</button>
-        <button class="node" data-node="mtls-backend" type="button">mtls-backend</button>
-        <button class="node" data-node="auth-kubernetes" type="button">auth/kubernetes</button>
-        <button class="node" data-node="pki" type="button">pki/</button>
+        <button class="node" data-node="spire-server" type="button">spire-server</button>
+        <button class="node" data-node="spire-agent" type="button">spire-agent</button>
+        <button class="node" data-node="fraud-ops" type="button">fraud-ops workloads</button>
+        <button class="node" data-node="auth-spire" type="button">auth/spire</button>
+        <button class="node" data-node="fraud-db" type="button">fraud_alerts</button>
       </div>
 
       <div class="svg-frame">
-        <svg viewBox="0 0 980 300" role="img" aria-labelledby="mtls-title mtls-desc">
-          <title id="mtls-title">Zero-trust mTLS flow</title>
-          <desc id="mtls-desc">The payments-api and mtls-backend workloads authenticate to Vault, receive X.509 identities, and verify SPIFFE IDs during the mutual TLS handshake.</desc>
-          <defs>
-            <filter id="mtls-shadow" x="-5%" y="-5%" width="110%" height="120%">
-              <feDropShadow dx="0" dy="2" stdDeviation="3" flood-opacity="0.1"/>
-            </filter>
-            <marker id="mtls-arrow" viewBox="0 0 7 7" refX="6" refY="3.5" markerWidth="7" markerHeight="7" orient="auto">
-              <polyline points="0,0 6,3.5 0,7" fill="none" stroke="#6f6f6f" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
-            </marker>
-          </defs>
-          <rect x="12" y="12" width="956" height="276" rx="18" fill="#ffffff" stroke="#e0e0e0"/>
-          <text x="38" y="46" class="sv-eyebrow">workflow A1</text>
-          <text x="38" y="76" class="sv-title">Two certificates. One mTLS handshake. Two SPIFFE ID checks.</text>
-
-          <g class="svg-hotspot" data-node="vault" tabindex="0" role="button">
-            <rect x="338" y="96" width="304" height="92" rx="10" fill="#8a3ffc" filter="url(#mtls-shadow)"/>
-            <text x="490" y="122" text-anchor="middle" class="sv-node-eyebrow">CONTROL PLANE</text>
-            <text x="490" y="148" text-anchor="middle" class="sv-node-title">hashibank-vault</text>
-            <text x="490" y="166" text-anchor="middle" class="sv-node-body">auth/kubernetes + pki/</text>
-          </g>
-
-          <g class="svg-hotspot" data-node="payments-api" tabindex="0" role="button">
-            <rect x="94" y="190" width="168" height="76" rx="8" fill="#ff832b" filter="url(#mtls-shadow)"/>
-            <text x="178" y="216" text-anchor="middle" class="sv-node-eyebrow">CALLER</text>
-            <text x="178" y="242" text-anchor="middle" class="sv-node-title">payments-api</text>
-            <text x="178" y="258" text-anchor="middle" class="sv-node-body">client cert</text>
-          </g>
-
-          <g class="svg-hotspot" data-node="mtls-backend" tabindex="0" role="button">
-            <rect x="708" y="190" width="184" height="76" rx="8" fill="#24a148" filter="url(#mtls-shadow)"/>
-            <text x="800" y="216" text-anchor="middle" class="sv-node-eyebrow">SETTLEMENT API</text>
-            <text x="800" y="242" text-anchor="middle" class="sv-node-title">mtls-backend</text>
-            <text x="800" y="258" text-anchor="middle" class="sv-node-body">server cert</text>
-          </g>
-
-          <path d="M386,188 C316,194 242,204 178,190" fill="none" stroke="#6f6f6f" stroke-width="1.6" marker-end="url(#mtls-arrow)"/>
-          <path d="M594,188 C662,196 738,208 800,190" fill="none" stroke="#6f6f6f" stroke-width="1.6" marker-end="url(#mtls-arrow)"/>
-          <path d="M262,228 C378,228 616,228 708,228" fill="none" stroke="#6f6f6f" stroke-width="1.8" marker-end="url(#mtls-arrow)"/>
-          <text x="136" y="176" class="sv-edge">k8s login + cert</text>
-          <text x="724" y="176" class="sv-edge">k8s login + cert</text>
-          <text x="366" y="216" class="sv-edge">client verifies backend SPIFFE ID</text>
-          <text x="392" y="246" class="sv-edge">server authorizes caller SPIFFE ID</text>
-
-          <circle class="particle" r="3.4" fill="#ff832b" opacity="0">
-            <animateMotion dur="5.8s" repeatCount="indefinite" path="M262,228 C378,228 616,228 708,228"/>
-            <animate attributeName="opacity" values="0;0.95;0.95;0" keyTimes="0;0.1;0.9;1" dur="5.8s" repeatCount="indefinite"/>
-          </circle>
-        </svg>
-        <div class="svg-caption">The business proof is a settlement-status API response. The important step is not just certificate issuance; it is explicit peer identity verification during the handshake.</div>
+        <img class="diagram" src="assets/sequence-spire-k8s-x509.png" alt="Sequence diagram: SPIRE attests the node and pod, issues an X.509-SVID that chains to the Vault root, the pod logs in to Vault over mTLS and gets dynamic Postgres credentials">
+        <div class="svg-caption">No secret is mounted in the pod. The SVID is the only credential, and the Vault entity alias is the SPIFFE ID.</div>
       </div>
 
-      <div class="grid two subsection">
+      <div class="grid three subsection">
         <article class="card">
-          <div class="card-tag">What happens</div>
-          <h3 class="card-title">Both workloads start from Kubernetes identity.</h3>
-          <p><span class="node" data-node="payments-api" role="button" tabindex="0">payments-api</span> and <span class="node" data-node="mtls-backend" role="button" tabindex="0">mtls-backend</span> each log in through <span class="node" data-node="auth-kubernetes" role="button" tabindex="0">auth/kubernetes</span>, then request exact SPIFFE URI SANs through <span class="node" data-node="pki" role="button" tabindex="0">pki/</span>.</p>
+          <div class="card-tag">Root of trust</div>
+          <h3 class="card-title">Vault signs SPIRE’s intermediate CA.</h3>
+          <p>SPIRE server’s <code class="inline">vault</code> upstream authority gets its CA signed by <code class="inline">spire-pki</code>. SPIRE server logs in to Vault with its own Kubernetes service account, so there is no static Vault token.</p>
         </article>
         <article class="card">
-          <div class="card-tag">What to notice</div>
-          <h3 class="card-title">Zero trust is enforced on both sides.</h3>
-          <p>The client does not settle for TLS reachability. It verifies the backend SPIFFE ID. The backend does not settle for “any cert from the CA.” It authorizes the caller SPIFFE ID.</p>
+          <div class="card-tag">Relying party</div>
+          <h3 class="card-title">One auth mount for both SVID types.</h3>
+          <p><code class="inline">auth/spire</code> uses the <code class="inline">https_web_bundle</code> profile to fetch the SPIRE bundle, so SPIRE can rotate its CA without a Vault change. X.509-SVIDs and JWT-SVIDs both log in here.</p>
+        </article>
+        <article class="card">
+          <div class="card-tag">Access broker</div>
+          <h3 class="card-title">Identity becomes access.</h3>
+          <p>The Vault token reads <code class="inline">database/creds/fraud-readonly</code>, and the pod queries <code class="inline">fraud_alerts</code> as a Postgres user that exists only for the lease.</p>
         </article>
       </div>
+    </section>
 
-      <div class="callout success">Run it with <code class="inline">./scripts/demo-k8s-mtls.sh</code>. The final checkpoint proves the point by returning payment status only after mutual identity validation succeeds.</div>
+    <section class="chapter" id="spire-agent" data-label="B · No app code">
+      <span class="chapter-num">04 · B · No app code</span>
+      <h2>Scenario B: two sidecars do the identity work, so the application only reads a file.</h2>
+      <p class="lede"><code class="inline">fraud-reporter</code> runs spiffe-helper, Vault Agent and an app. spiffe-helper keeps a 60-second JWT-SVID on a memory-backed volume. Vault Agent’s SPIFFE auto-auth logs in to <code class="inline">auth/spire</code> with it and renders database credentials to <code class="inline">db.json</code>. The app reads the file and has no Vault or SPIFFE code.</p>
+
+      <div class="chip-row">
+        <button class="node" data-node="spire-agent" type="button">spire-agent</button>
+        <button class="node" data-node="fraud-ops" type="button">fraud-reporter</button>
+        <button class="node" data-node="auth-spire" type="button">auth/spire</button>
+        <button class="node" data-node="fraud-db" type="button">fraud_alerts</button>
+      </div>
+
+      <div class="svg-frame">
+        <img class="diagram" src="assets/sequence-spire-k8s-agent.png" alt="Sequence diagram: spiffe-helper fetches a JWT-SVID, Vault Agent logs in to auth/spire and renders database credentials, the app reads them from a file, and everything rotates">
+        <div class="svg-caption">The JWT-SVID, the Vault token and the database user all rotate on screen while the app keeps running.</div>
+      </div>
+
+      <div class="grid three subsection">
+        <article class="card">
+          <div class="card-tag">Protocol</div>
+          <h3 class="card-title">The login is one HTTP call.</h3>
+          <p>The demo also logs in by hand: <code class="inline">curl</code> with the JWT-SVID as a bearer token to <code class="inline">auth/spire/login</code>, role <code class="inline">fraud-reporter</code>. Vault Agent automates that call and repeats it as the token rotates.</p>
+        </article>
+        <article class="card">
+          <div class="card-tag">Why two sidecars</div>
+          <h3 class="card-title">Agent reads the SVID from a file.</h3>
+          <p>Vault Agent’s SPIFFE auto-auth does not call the SPIFFE Workload API itself. spiffe-helper fetches the SVID and refreshes it at half-life; Agent notices the file change and logs in again.</p>
+        </article>
+        <article class="card">
+          <div class="card-tag">Rotation</div>
+          <h3 class="card-title">New SVID, new token, new database user.</h3>
+          <p>Each re-login resolves to the same entity, because the alias is the SPIFFE ID. The old database lease is revoked and the app picks up the new credentials from the file.</p>
+        </article>
+      </div>
     </section>
 
     <section class="chapter" id="jwt" data-label="Cross-network JWT">
-      <span class="chapter-num">04 · Cross-network JWT</span>
-      <h2>Scenario 2 turns JWT-SVID validation into a business decision, not a token echo.</h2>
+      <span class="chapter-num">05 · C · Vault JWT-SVID, no SPIRE</span>
+      <h2>Scenario C turns JWT-SVID validation into a business decision, not a token echo.</h2>
       <p class="lede">The more realistic question is not whether a relying party can verify the signature. It is whether the relying party can use workload identity plus business metadata to decide what response is safe to return.</p>
 
       <div class="chip-row">
@@ -983,7 +983,7 @@
             </marker>
           </defs>
           <rect x="12" y="12" width="956" height="296" rx="18" fill="#ffffff" stroke="#e0e0e0"/>
-          <text x="38" y="46" class="sv-eyebrow">workflow A2</text>
+          <text x="38" y="46" class="sv-eyebrow">scenario C</text>
           <text x="38" y="76" class="sv-title">Vault mints the JWT. The relying party makes the decision.</text>
 
           <g class="svg-hotspot" data-node="relationship-assistant" tabindex="0" role="button">
@@ -1047,279 +1047,181 @@
       <div class="callout success">Run it with <code class="inline">./scripts/demo-k8s-jwt.sh</code>. The scenario shows the entire verification chain live: minting, discovery, JWKS retrieval, claim authorization, and the assistant-ready response.</div>
     </section>
 
-    <section class="chapter" id="spire-jwt" data-label="SPIRE to Vault">
-
-    <section class="chapter" id="spire-x509" data-label="SPIRE X.509-SVID">
-      <span class="chapter-num">05A · SPIRE X.509 to Vault</span>
-      <h2>Certificate-based workload authentication using SPIRE-issued X.509-SVIDs with Vault bundle trust.</h2>
-      <p class="lede">This demonstrates mTLS-based authentication where Vault validates X.509-SVID certificates against the SPIRE federation bundle. The workload presents its certificate during the TLS handshake, Vault validates the complete chain, and issues a token for database access.</p>
+    <section class="chapter" id="mtls" data-label="Zero-trust mTLS">
+      <span class="chapter-num">06 · E · Vault mTLS, no SPIRE</span>
+      <h2>Scenario E is not “one client cert.” It is two microservices proving each other’s SPIFFE IDs before a payment response is returned.</h2>
+      <p class="lede">The scenario gets more realistic when both sides authenticate to Vault with Kubernetes auth, both receive short-lived X.509 identities, and both participate in the trust decision. That is the difference between a certificate demo and a zero-trust service boundary.</p>
 
       <div class="chip-row">
-        <button class="node" data-node="spire-server" type="button">spire-server</button>
-        <button class="node" data-node="spire-agent" type="button">spire-agent</button>
-        <button class="node" data-node="spire-client" type="button">spire client</button>
-        <button class="node" data-node="fraud-db" type="button">fraud_alerts</button>
+        <button class="node" data-node="payments-api" type="button">payments-api</button>
+        <button class="node" data-node="mtls-backend" type="button">mtls-backend</button>
+        <button class="node" data-node="auth-kubernetes" type="button">auth/kubernetes</button>
+        <button class="node" data-node="pki" type="button">pki/</button>
       </div>
 
       <div class="svg-frame">
-        <svg viewBox="0 0 980 300" role="img" aria-labelledby="spire-x509-title spire-x509-desc">
-          <title id="spire-x509-title">SPIRE X.509-SVID to Vault auth and DB brokering</title>
-          <desc id="spire-x509-desc">SPIRE issues an X.509-SVID, Vault trusts the federation bundle, validates certificate chain, brokers dynamic database credentials, and the workload accesses fraud alerts.</desc>
+        <svg viewBox="0 0 980 300" role="img" aria-labelledby="mtls-title mtls-desc">
+          <title id="mtls-title">Zero-trust mTLS flow</title>
+          <desc id="mtls-desc">The payments-api and mtls-backend workloads authenticate to Vault, receive X.509 identities, and verify SPIFFE IDs during the mutual TLS handshake.</desc>
           <defs>
-            <filter id="spirex509-shadow" x="-5%" y="-5%" width="110%" height="120%">
+            <filter id="mtls-shadow" x="-5%" y="-5%" width="110%" height="120%">
               <feDropShadow dx="0" dy="2" stdDeviation="3" flood-opacity="0.1"/>
             </filter>
-            <marker id="spirex509-arrow" viewBox="0 0 7 7" refX="6" refY="3.5" markerWidth="7" markerHeight="7" orient="auto">
+            <marker id="mtls-arrow" viewBox="0 0 7 7" refX="6" refY="3.5" markerWidth="7" markerHeight="7" orient="auto">
               <polyline points="0,0 6,3.5 0,7" fill="none" stroke="#6f6f6f" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
             </marker>
           </defs>
           <rect x="12" y="12" width="956" height="276" rx="18" fill="#ffffff" stroke="#e0e0e0"/>
-          <text x="38" y="46" class="sv-eyebrow">workflow B1</text>
-          <text x="38" y="76" class="sv-title">SPIRE supplies X.509 workload identity. Vault validates via bundle trust and supplies policy-backed outcome.</text>
+          <text x="38" y="46" class="sv-eyebrow">scenario E</text>
+          <text x="38" y="76" class="sv-title">Two certificates. One mTLS handshake. Two SPIFFE ID checks.</text>
 
-          <g class="svg-hotspot" data-node="spire-server" tabindex="0" role="button">
-            <rect x="56" y="126" width="148" height="72" rx="8" fill="#ff832b" filter="url(#spirex509-shadow)"/>
-            <text x="130" y="152" text-anchor="middle" class="sv-node-eyebrow">CONTROL PLANE</text>
-            <text x="130" y="178" text-anchor="middle" class="sv-node-title">spire-server</text>
-          </g>
-          <g class="svg-hotspot" data-node="spire-agent" tabindex="0" role="button">
-            <rect x="234" y="126" width="138" height="72" rx="8" fill="#1192e8" filter="url(#spirex509-shadow)"/>
-            <text x="303" y="152" text-anchor="middle" class="sv-node-eyebrow">AGENT</text>
-            <text x="303" y="178" text-anchor="middle" class="sv-node-title">spire-agent</text>
-          </g>
-          <g class="svg-hotspot" data-node="spire-client" tabindex="0" role="button">
-            <rect x="406" y="126" width="130" height="72" rx="8" fill="#8a3ffc" filter="url(#spirex509-shadow)"/>
-            <text x="471" y="152" text-anchor="middle" class="sv-node-eyebrow">WORKLOAD</text>
-            <text x="471" y="178" text-anchor="middle" class="sv-node-title">spire client</text>
-          </g>
           <g class="svg-hotspot" data-node="vault" tabindex="0" role="button">
-            <rect x="596" y="92" width="188" height="92" rx="10" fill="#8a3ffc" filter="url(#spirex509-shadow)"/>
-            <text x="690" y="118" text-anchor="middle" class="sv-node-eyebrow">VAULT AUTHZ PLANE</text>
-            <text x="690" y="144" text-anchor="middle" class="sv-node-title">auth/spiffe-x509 + database/</text>
-            <text x="690" y="162" text-anchor="middle" class="sv-node-body">Bundle trust + DB creds</text>
-          </g>
-          <g class="svg-hotspot" data-node="fraud-db" tabindex="0" role="button">
-            <rect x="826" y="126" width="118" height="72" rx="8" fill="#24a148" filter="url(#spirex509-shadow)"/>
-            <text x="885" y="152" text-anchor="middle" class="sv-node-eyebrow">DATA</text>
-            <text x="885" y="178" text-anchor="middle" class="sv-node-title">fraud_alerts</text>
+            <rect x="338" y="96" width="304" height="92" rx="10" fill="#8a3ffc" filter="url(#mtls-shadow)"/>
+            <text x="490" y="122" text-anchor="middle" class="sv-node-eyebrow">CONTROL PLANE</text>
+            <text x="490" y="148" text-anchor="middle" class="sv-node-title">hashibank-vault</text>
+            <text x="490" y="166" text-anchor="middle" class="sv-node-body">auth/kubernetes + pki/</text>
           </g>
 
-          <path d="M204,162 C214,162 224,162 234,162" fill="none" stroke="#6f6f6f" stroke-width="1.6" marker-end="url(#spirex509-arrow)"/>
-          <path d="M372,162 C382,162 392,162 406,162" fill="none" stroke="#6f6f6f" stroke-width="1.6" marker-end="url(#spirex509-arrow)"/>
-          <path d="M536,162 C554,156 572,150 596,144" fill="none" stroke="#6f6f6f" stroke-width="1.6" marker-end="url(#spirex509-arrow)"/>
-          <path d="M784,162 C796,162 808,162 826,162" fill="none" stroke="#6f6f6f" stroke-width="1.6" marker-end="url(#spirex509-arrow)"/>
-          <text x="252" y="150" class="sv-edge">Workload API</text>
-          <text x="432" y="150" class="sv-edge">X.509-SVID</text>
-          <text x="558" y="132" class="sv-edge">mTLS (cert auth)</text>
-          <text x="792" y="150" class="sv-edge">dynamic DB creds</text>
+          <g class="svg-hotspot" data-node="payments-api" tabindex="0" role="button">
+            <rect x="94" y="190" width="168" height="76" rx="8" fill="#ff832b" filter="url(#mtls-shadow)"/>
+            <text x="178" y="216" text-anchor="middle" class="sv-node-eyebrow">CALLER</text>
+            <text x="178" y="242" text-anchor="middle" class="sv-node-title">payments-api</text>
+            <text x="178" y="258" text-anchor="middle" class="sv-node-body">client cert</text>
+          </g>
 
-          <circle class="particle" r="3.4" fill="#8a3ffc" opacity="0">
-            <animateMotion dur="6.2s" repeatCount="indefinite" path="M372,162 C382,162 392,162 406,162 C554,156 572,150 596,144 C796,162 808,162 826,162"/>
-            <animate attributeName="opacity" values="0;0.95;0.95;0" keyTimes="0;0.08;0.92;1" dur="6.2s" repeatCount="indefinite"/>
+          <g class="svg-hotspot" data-node="mtls-backend" tabindex="0" role="button">
+            <rect x="708" y="190" width="184" height="76" rx="8" fill="#24a148" filter="url(#mtls-shadow)"/>
+            <text x="800" y="216" text-anchor="middle" class="sv-node-eyebrow">SETTLEMENT API</text>
+            <text x="800" y="242" text-anchor="middle" class="sv-node-title">mtls-backend</text>
+            <text x="800" y="258" text-anchor="middle" class="sv-node-body">server cert</text>
+          </g>
+
+          <path d="M386,188 C316,194 242,204 178,190" fill="none" stroke="#6f6f6f" stroke-width="1.6" marker-end="url(#mtls-arrow)"/>
+          <path d="M594,188 C662,196 738,208 800,190" fill="none" stroke="#6f6f6f" stroke-width="1.6" marker-end="url(#mtls-arrow)"/>
+          <path d="M262,228 C378,228 616,228 708,228" fill="none" stroke="#6f6f6f" stroke-width="1.8" marker-end="url(#mtls-arrow)"/>
+          <text x="136" y="176" class="sv-edge">k8s login + cert</text>
+          <text x="724" y="176" class="sv-edge">k8s login + cert</text>
+          <text x="366" y="216" class="sv-edge">client verifies backend SPIFFE ID</text>
+          <text x="392" y="246" class="sv-edge">server authorizes caller SPIFFE ID</text>
+
+          <circle class="particle" r="3.4" fill="#ff832b" opacity="0">
+            <animateMotion dur="5.8s" repeatCount="indefinite" path="M262,228 C378,228 616,228 708,228"/>
+            <animate attributeName="opacity" values="0;0.95;0.95;0" keyTimes="0;0.1;0.9;1" dur="5.8s" repeatCount="indefinite"/>
           </circle>
         </svg>
-        <div class="svg-caption">
-          <strong>Key difference from JWT:</strong> X.509-SVID uses certificate-based mTLS authentication. Vault validates the complete certificate chain (Leaf → Intermediate → Root) against the SPIRE federation bundle. This demonstrates proper bundle trust without requiring direct intermediate CA trust. Ideal for service-to-service mTLS scenarios.
-        </div>
+        <div class="svg-caption">The business proof is a settlement-status API response. The important step is not just certificate issuance; it is explicit peer identity verification during the handshake.</div>
       </div>
 
-      <h3>X.509-SVID Authentication Flow</h3>
-      <ol>
-        <li><strong>Certificate Issuance:</strong> SPIRE agent issues X.509-SVID with SPIFFE ID in Subject Alternative Name (SAN)</li>
-        <li><strong>mTLS Handshake:</strong> Workload presents certificate during TLS handshake to Vault</li>
-        <li><strong>Bundle Fetch:</strong> Vault fetches SPIRE federation bundle (if not cached) from <code class="inline">https://spire-server:8443</code></li>
-        <li><strong>Chain Validation:</strong> Vault validates complete certificate chain against bundle root CA</li>
-        <li><strong>SPIFFE ID Extraction:</strong> Vault extracts SPIFFE ID from certificate SAN URI</li>
-        <li><strong>Role Matching:</strong> Vault matches SPIFFE ID against role's workload ID patterns</li>
-        <li><strong>Token Issuance:</strong> Vault issues token with configured policies</li>
-        <li><strong>Database Access:</strong> Workload uses token to obtain dynamic credentials</li>
-      </ol>
+      <div class="grid two subsection">
+        <article class="card">
+          <div class="card-tag">What happens</div>
+          <h3 class="card-title">Both workloads start from Kubernetes identity.</h3>
+          <p><span class="node" data-node="payments-api" role="button" tabindex="0">payments-api</span> and <span class="node" data-node="mtls-backend" role="button" tabindex="0">mtls-backend</span> each log in through <span class="node" data-node="auth-kubernetes" role="button" tabindex="0">auth/kubernetes</span>, then request exact SPIFFE URI SANs through <span class="node" data-node="pki" role="button" tabindex="0">pki/</span>.</p>
+        </article>
+        <article class="card">
+          <div class="card-tag">What to notice</div>
+          <h3 class="card-title">Zero trust is enforced on both sides.</h3>
+          <p>The client does not settle for TLS reachability. It verifies the backend SPIFFE ID. The backend does not settle for “any cert from the CA.” It authorizes the caller SPIFFE ID.</p>
+        </article>
+      </div>
 
-      <h3>Configuration</h3>
-      <pre><code>vault write auth/spiffe-x509/config \
-  trust_domain=spire.hashibank.demo \
-  profile=https_web_bundle \
-  endpoint_url=https://spire-server:8443 \
-  endpoint_root_ca_truststore_pem=@/path/to/bundle-endpoint-ca.crt
-
-vault write auth/spiffe-x509/role/vault-spire-x509-client \
-  token_type=batch \
-  token_policies=access-spire-demo \
-  workload_id_patterns=workloads/vault-spire-client</code></pre>
-
-      <h3>Benefits</h3>
-      <ul>
-        <li><strong>mTLS-based:</strong> Certificate authentication, no bearer tokens in HTTP headers</li>
-        <li><strong>Bundle trust:</strong> Single source of truth, automatic updates via bundle refresh</li>
-        <li><strong>Certificate rotation:</strong> Handled automatically by SPIRE agent (15-minute TTL)</li>
-        <li><strong>Chain validation:</strong> Complete trust path verification (Leaf → Intermediate → Root)</li>
-        <li><strong>Proper federation:</strong> Uses SPIFFE federation bundle model, not direct intermediate trust</li>
-      </ul>
-
-      <h3>Comparison: X.509-SVID vs JWT-SVID</h3>
-      <table>
-        <thead>
-          <tr>
-            <th>Aspect</th>
-            <th>X.509-SVID</th>
-            <th>JWT-SVID</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr>
-            <td><strong>Authentication</strong></td>
-            <td>Certificate-based mTLS</td>
-            <td>HTTP Bearer token</td>
-          </tr>
-          <tr>
-            <td><strong>Token Location</strong></td>
-            <td>TLS handshake</td>
-            <td>Authorization header</td>
-          </tr>
-          <tr>
-            <td><strong>Typical TTL</strong></td>
-            <td>Minutes (15 min)</td>
-            <td>Seconds (60 sec)</td>
-          </tr>
-          <tr>
-            <td><strong>Rotation</strong></td>
-            <td>SPIRE agent handles</td>
-            <td>App fetches new token</td>
-          </tr>
-          <tr>
-            <td><strong>Use Case</strong></td>
-            <td>Service-to-service mTLS</td>
-            <td>API authentication</td>
-          </tr>
-          <tr>
-            <td><strong>Bundle Trust</strong></td>
-            <td>✅ Supported (2.1.0-beta1+)</td>
-            <td>✅ Supported</td>
-          </tr>
-        </tbody>
-      </table>
+      <div class="callout success">Run it with <code class="inline">./scripts/demo-k8s-mtls.sh</code>. The final checkpoint proves the point by returning payment status only after mutual identity validation succeeds.</div>
     </section>
 
-
-      <span class="chapter-num">05 · SPIRE to Vault</span>
-      <h2>The SPIRE overlay proves that Vault can consume attested workload identity without forcing a second, unrelated auth contract.</h2>
-      <p class="lede">This is the clean SPIRE-to-Vault story in the repo today: a SPIRE-issued JWT-SVID is accepted by Vault’s SPIFFE auth method, and Vault turns that trusted identity into short-lived database credentials for a concrete fraud-data query.</p>
+    <section class="chapter" id="identity-at-scale" data-label="D · At scale">
+      <span class="chapter-num">07 · D · Identities and entities at scale</span>
+      <h2>Scenario D: entity counts come from logins and SPIFFE ID design, not from certificates.</h2>
+      <p class="lede">Five checkpoints answer the questions architects ask once workload identity grows: which X.509 pattern creates Vault entities, how SPIFFE ID design sets their number, where duplicates come from, how one templated policy serves a namespace, and what happens to entities when workloads go away.</p>
 
       <div class="chip-row">
-        <button class="node" data-node="spire-server" type="button">spire-server</button>
-        <button class="node" data-node="spire-agent" type="button">spire-agent</button>
-        <button class="node" data-node="spire-client" type="button">spire client</button>
-        <button class="node" data-node="fraud-db" type="button">fraud_alerts</button>
+        <button class="node" data-node="vault" type="button">identity/</button>
+        <button class="node" data-node="auth-spire" type="button">auth/spire</button>
+        <button class="node" data-node="auth-kubernetes" type="button">auth/kubernetes</button>
+        <button class="node" data-node="fraud-ops" type="button">fraud-ops workloads</button>
       </div>
 
       <div class="svg-frame">
-        <svg viewBox="0 0 980 300" role="img" aria-labelledby="spire-jwt-title spire-jwt-desc">
-          <title id="spire-jwt-title">SPIRE JWT-SVID to Vault auth and DB brokering</title>
-          <desc id="spire-jwt-desc">SPIRE issues a JWT-SVID, Vault trusts the federation bundle, brokers dynamic database credentials, and the workload accesses fraud alerts.</desc>
-          <defs>
-            <filter id="spirejwt-shadow" x="-5%" y="-5%" width="110%" height="120%">
-              <feDropShadow dx="0" dy="2" stdDeviation="3" flood-opacity="0.1"/>
-            </filter>
-            <marker id="spirejwt-arrow" viewBox="0 0 7 7" refX="6" refY="3.5" markerWidth="7" markerHeight="7" orient="auto">
-              <polyline points="0,0 6,3.5 0,7" fill="none" stroke="#6f6f6f" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
-            </marker>
-          </defs>
-          <rect x="12" y="12" width="956" height="276" rx="18" fill="#ffffff" stroke="#e0e0e0"/>
-          <text x="38" y="46" class="sv-eyebrow">workflow B</text>
-          <text x="38" y="76" class="sv-title">SPIRE supplies the workload identity. Vault supplies the policy-backed outcome.</text>
+        <img class="diagram" src="assets/sequence-entity-scale.png" alt="Sequence diagram: identity and entity management at scale across SPIRE, Vault and the fraud-ops workloads">
+        <div class="svg-caption">Each entity that logs in counts as one Vault client for the month, so these design choices are also the client count.</div>
+      </div>
 
-          <g class="svg-hotspot" data-node="spire-server" tabindex="0" role="button">
-            <rect x="56" y="126" width="148" height="72" rx="8" fill="#ff832b" filter="url(#spirejwt-shadow)"/>
-            <text x="130" y="152" text-anchor="middle" class="sv-node-eyebrow">CONTROL PLANE</text>
-            <text x="130" y="178" text-anchor="middle" class="sv-node-title">spire-server</text>
-          </g>
-          <g class="svg-hotspot" data-node="spire-agent" tabindex="0" role="button">
-            <rect x="234" y="126" width="138" height="72" rx="8" fill="#1192e8" filter="url(#spirejwt-shadow)"/>
-            <text x="303" y="152" text-anchor="middle" class="sv-node-eyebrow">AGENT</text>
-            <text x="303" y="178" text-anchor="middle" class="sv-node-title">spire-agent</text>
-          </g>
-          <g class="svg-hotspot" data-node="spire-client" tabindex="0" role="button">
-            <rect x="406" y="126" width="130" height="72" rx="8" fill="#8a3ffc" filter="url(#spirejwt-shadow)"/>
-            <text x="471" y="152" text-anchor="middle" class="sv-node-eyebrow">WORKLOAD</text>
-            <text x="471" y="178" text-anchor="middle" class="sv-node-title">spire client</text>
-          </g>
-          <g class="svg-hotspot" data-node="vault" tabindex="0" role="button">
-            <rect x="596" y="92" width="188" height="92" rx="10" fill="#8a3ffc" filter="url(#spirejwt-shadow)"/>
-            <text x="690" y="118" text-anchor="middle" class="sv-node-eyebrow">VAULT AUTHZ PLANE</text>
-            <text x="690" y="144" text-anchor="middle" class="sv-node-title">auth/spire-jwt + database/</text>
-            <text x="690" y="162" text-anchor="middle" class="sv-node-body">JWT bundle trust + DB creds</text>
-          </g>
-          <g class="svg-hotspot" data-node="fraud-db" tabindex="0" role="button">
-            <rect x="826" y="126" width="118" height="72" rx="8" fill="#24a148" filter="url(#spirejwt-shadow)"/>
-            <text x="885" y="152" text-anchor="middle" class="sv-node-eyebrow">DATA</text>
-            <text x="885" y="178" text-anchor="middle" class="sv-node-title">fraud_alerts</text>
-          </g>
-
-          <path d="M204,162 C214,162 224,162 234,162" fill="none" stroke="#6f6f6f" stroke-width="1.6" marker-end="url(#spirejwt-arrow)"/>
-          <path d="M372,162 C382,162 392,162 406,162" fill="none" stroke="#6f6f6f" stroke-width="1.6" marker-end="url(#spirejwt-arrow)"/>
-          <path d="M536,162 C554,156 572,150 596,144" fill="none" stroke="#6f6f6f" stroke-width="1.6" marker-end="url(#spirejwt-arrow)"/>
-          <path d="M784,162 C796,162 808,162 826,162" fill="none" stroke="#6f6f6f" stroke-width="1.6" marker-end="url(#spirejwt-arrow)"/>
-          <text x="252" y="150" class="sv-edge">Workload API</text>
-          <text x="432" y="150" class="sv-edge">JWT-SVID</text>
-          <text x="558" y="132" class="sv-edge">Authorization: Bearer</text>
-          <text x="792" y="150" class="sv-edge">dynamic DB creds</text>
-
-          <circle class="particle" r="3.4" fill="#8a3ffc" opacity="0">
-            <animateMotion dur="6.2s" repeatCount="indefinite" path="M372,162 C382,162 392,162 406,162 C554,156 572,150 596,144 C796,162 808,162 826,162"/>
-            <animate attributeName="opacity" values="0;0.95;0.95;0" keyTimes="0;0.08;0.92;1" dur="6.2s" repeatCount="indefinite"/>
-          </circle>
-        </svg>
-        <div class="svg-caption">The outcome is not “Vault accepted a JWT.” The outcome is “Vault accepted a SPIRE-issued workload identity and turned it into short-lived database access.”</div>
+      <div class="table-wrap subsection">
+        <table>
+          <thead>
+            <tr>
+              <th>Checkpoint</th>
+              <th>Question</th>
+              <th>What the demo shows</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><code class="inline">x509-patterns</code></td>
+              <td>Which X.509 pattern creates entities?</td>
+              <td>Vault PKI issuing SVIDs, Vault as SPIRE’s root and SPIRE SVID login: each run three times, one entity each. Entities come from logins, never from certificates.</td>
+            </tr>
+            <tr>
+              <td><code class="inline">id-design</code></td>
+              <td>How many entities will five replicas create?</td>
+              <td>One SPIFFE ID per service gives 1 entity; one per pod gives 5. Name the service, not the replica.</td>
+            </tr>
+            <tr>
+              <td><code class="inline">front-doors</code></td>
+              <td>Where do duplicate entities come from?</td>
+              <td>One workload logging in with SPIFFE and Kubernetes auth gets two entities until they are merged. Onboarding should create the entity and both aliases first.</td>
+            </tr>
+            <tr>
+              <td><code class="inline">policy-at-scale</code></td>
+              <td>Does every workload need its own role and policy?</td>
+              <td>One role, one templated policy on <code class="inline">{{identity.entity.name}}</code> and one group serve the whole namespace.</td>
+            </tr>
+            <tr>
+              <td><code class="inline">lifecycle</code></td>
+              <td>What happens when workloads go away?</td>
+              <td>Entities do not expire. A hygiene job you build compares them with SPIRE’s registration entries and deletes the stale ones.</td>
+            </tr>
+          </tbody>
+        </table>
       </div>
     </section>
 
-    <section class="chapter" id="upstream-authority" data-label="Upstream Authority">
-      <span class="chapter-num">06 · Upstream Authority</span>
-      <h2>The upstream-authority story is about CA chaining, not JWT publication.</h2>
-      <p class="lede">The repo’s fourth scenario keeps the boundary crisp: Vault remains the enterprise X.509 trust anchor while SPIRE continues to issue workload certificates. That is a complementary architecture, not a replacement story.</p>
+    <section class="chapter" id="jit" data-label="F · JIT credentials">
+      <span class="chapter-num">08 · F · Just-in-time credentials, no SPIRE</span>
+      <h2>Scenario F: the workload never holds a database password for longer than a few minutes.</h2>
+      <p class="lede">Static database passwords are the credential most likely to leak. <code class="inline">relationship-assistant</code> logs in with Kubernetes auth, asks Vault for a Postgres login, uses it to query <code class="inline">customer_relationships</code>, and then the lease is revoked so the same credential stops working.</p>
+
+      <div class="chip-row">
+        <button class="node" data-node="auth-kubernetes" type="button">auth/kubernetes</button>
+        <button class="node" data-node="relationship-assistant" type="button">relationship-assistant</button>
+        <button class="node" data-node="database" type="button">database/</button>
+      </div>
 
       <div class="svg-frame">
-        <svg viewBox="0 0 980 260" role="img" aria-labelledby="upstream-title upstream-desc">
-          <title id="upstream-title">Vault as SPIRE upstream authority</title>
-          <desc id="upstream-desc">Vault provides the upstream X.509 authority, SPIRE server signs workload certificates, and the final proof is a verified certificate chain.</desc>
-          <defs>
-            <filter id="chain-shadow" x="-5%" y="-5%" width="110%" height="120%">
-              <feDropShadow dx="0" dy="2" stdDeviation="3" flood-opacity="0.1"/>
-            </filter>
-            <marker id="chain-arrow" viewBox="0 0 7 7" refX="6" refY="3.5" markerWidth="7" markerHeight="7" orient="auto">
-              <polyline points="0,0 6,3.5 0,7" fill="none" stroke="#6f6f6f" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
-            </marker>
-          </defs>
-          <rect x="12" y="12" width="956" height="236" rx="18" fill="#ffffff" stroke="#e0e0e0"/>
-          <text x="38" y="46" class="sv-eyebrow">workflow C</text>
-          <text x="38" y="76" class="sv-title">Vault anchors the CA chain. SPIRE still issues the workload SVID.</text>
+        <img class="diagram" src="assets/sequence-k8s-jit.png" alt="Sequence diagram: Kubernetes auth login, just-in-time Postgres credentials from Vault, a query, then lease revocation">
+        <div class="svg-caption">Revoked means gone: Vault drops the Postgres user, so a copied credential is useless.</div>
+      </div>
 
-          <g class="svg-hotspot" data-node="vault" tabindex="0" role="button">
-            <rect x="92" y="116" width="190" height="80" rx="10" fill="#8a3ffc" filter="url(#chain-shadow)"/>
-            <text x="187" y="142" text-anchor="middle" class="sv-node-eyebrow">UPSTREAM AUTHORITY</text>
-            <text x="187" y="168" text-anchor="middle" class="sv-node-title">Vault PKI root</text>
-          </g>
-          <g class="svg-hotspot" data-node="spire-server" tabindex="0" role="button">
-            <rect x="390" y="116" width="188" height="80" rx="10" fill="#ff832b" filter="url(#chain-shadow)"/>
-            <text x="484" y="142" text-anchor="middle" class="sv-node-eyebrow">SPIRE CONTROL PLANE</text>
-            <text x="484" y="168" text-anchor="middle" class="sv-node-title">spire-server</text>
-          </g>
-          <g class="svg-hotspot" data-node="spire-client" tabindex="0" role="button">
-            <rect x="692" y="116" width="196" height="80" rx="10" fill="#24a148" filter="url(#chain-shadow)"/>
-            <text x="790" y="142" text-anchor="middle" class="sv-node-eyebrow">WORKLOAD SVID</text>
-            <text x="790" y="168" text-anchor="middle" class="sv-node-title">SPIRE-issued X.509 chain</text>
-          </g>
-          <path d="M282,156 C318,156 354,156 390,156" fill="none" stroke="#6f6f6f" stroke-width="1.8" marker-end="url(#chain-arrow)"/>
-          <path d="M578,156 C616,156 654,156 692,156" fill="none" stroke="#6f6f6f" stroke-width="1.8" marker-end="url(#chain-arrow)"/>
-          <text x="302" y="144" class="sv-edge">upstreamauthority_vault</text>
-          <text x="632" y="144" class="sv-edge">issue workload certificate</text>
-        </svg>
-        <div class="svg-caption">What the repo proves here is trust-chain validation back to the Vault-managed root. It does not claim JWT signing-key publication through the upstream-authority plugin.</div>
+      <div class="grid three subsection">
+        <article class="card">
+          <div class="card-tag">Issue</div>
+          <h3 class="card-title">A user created on demand.</h3>
+          <p>The <code class="inline">assistant-insights-readonly</code> role creates a new Postgres user for every request, with a 5-minute lease and a 30-minute maximum.</p>
+        </article>
+        <article class="card">
+          <div class="card-tag">Use</div>
+          <h3 class="card-title">Every query is attributable.</h3>
+          <p>The database’s own logs name the ephemeral user, so each query traces back to the workload that asked for it.</p>
+        </article>
+        <article class="card">
+          <div class="card-tag">Revoke</div>
+          <h3 class="card-title">No waiting for the TTL.</h3>
+          <p><code class="inline">vault lease revoke</code> drops the user at once, and the next connection with the same credential fails.</p>
+        </article>
       </div>
     </section>
 
     <section class="chapter" id="aws-extension" data-label="AWS Extension">
-      <span class="chapter-num">07 · AWS Extension</span>
+      <span class="chapter-num">09 · AWS Extension</span>
       <h2>The AWS federation pattern is credible only when the issuer is public and AWS can trust it.</h2>
       <p class="lede">The follow-on design is straightforward conceptually: mint a Vault JWT-SVID, exchange it through AWS web identity federation, and use the short-lived AWS credentials against an S3 bucket. The hard part is not the STS call. The hard part is the issuer shape and IAM trust configuration.</p>
 
@@ -1410,24 +1312,24 @@ vault write auth/spiffe-x509/role/vault-spire-x509-client \
     </section>
 
     <section class="chapter" id="runbook" data-label="Runbook">
-      <span class="chapter-num">08 · Runbook</span>
+      <span class="chapter-num">10 · Runbook</span>
       <h2>Run the base environment once, then use the scenario scripts as the presentation surface.</h2>
       <p class="lede">The repo is intentionally opinionated about operator flow: bootstrap the environment, review the state, then drive the scenarios through the checkpointed scripts so the proof stays reproducible.</p>
 
       <div class="grid two subsection">
         <article class="card">
           <div class="card-tag">Bootstrap</div>
-          <h3 class="card-title">Default path</h3>
+          <h3 class="card-title">Vault, kind and Kubernetes auth</h3>
           <pre><code>cd demo
 ./scripts/bootstrap.sh
 ./scripts/bootstrap.sh review</code></pre>
         </article>
         <article class="card">
-          <div class="card-tag">SPIRE extension</div>
-          <h3 class="card-title">Optional overlay</h3>
+          <div class="card-tag">SPIRE in kind</div>
+          <h3 class="card-title">Needed for A, B and D</h3>
           <pre><code>cd demo
-./scripts/bootstrap.sh spire
-./scripts/bootstrap.sh spire-status</code></pre>
+./scripts/bootstrap.sh spire-k8s
+./scripts/bootstrap.sh spire-k8s-status</code></pre>
         </article>
       </div>
 
@@ -1435,6 +1337,7 @@ vault write auth/spiffe-x509/role/vault-spire-x509-client \
         <table>
           <thead>
             <tr>
+              <th></th>
               <th>Scenario</th>
               <th>Command</th>
               <th>Business proof</th>
@@ -1442,28 +1345,46 @@ vault write auth/spiffe-x509/role/vault-spire-x509-client \
           </thead>
           <tbody>
             <tr>
-              <td>Zero-trust mTLS between Kubernetes microservices</td>
-              <td><code class="inline">./scripts/demo-k8s-mtls.sh</code></td>
-              <td>payment settlement status after mutual SPIFFE ID verification</td>
+              <td>A</td>
+              <td>Attestation to database access</td>
+              <td><code class="inline">./scripts/demo-spire-k8s-x509.sh</code></td>
+              <td>a SPIRE X.509-SVID that chains to the Vault root becomes a Postgres login for <code class="inline">fraud_alerts</code></td>
             </tr>
             <tr>
-              <td>Cross-network API authentication using JWT-SVID</td>
+              <td>B</td>
+              <td>Vault Agent sidecar, no app code</td>
+              <td><code class="inline">./scripts/demo-spire-k8s-agent.sh</code></td>
+              <td>the app reads rendered credentials from a file while the SVID, token and database user rotate</td>
+            </tr>
+            <tr>
+              <td>C</td>
+              <td>Vault-issued JWT-SVID</td>
               <td><code class="inline">./scripts/demo-k8s-jwt.sh</code></td>
               <td>masked relationship insights plus a next-best action</td>
             </tr>
             <tr>
-              <td>SPIRE JWT-SVID to Vault auth and DB brokering</td>
-              <td><code class="inline">./scripts/demo-spire-jwt.sh</code></td>
-              <td>dynamic Postgres credentials used against <code class="inline">fraud_alerts</code></td>
+              <td>E</td>
+              <td>Vault PKI X.509-SVIDs for mutual TLS</td>
+              <td><code class="inline">./scripts/demo-k8s-mtls.sh</code></td>
+              <td>payment settlement status after mutual SPIFFE ID verification, then rotation with one entity</td>
             </tr>
             <tr>
-              <td>Vault as SPIRE upstream authority</td>
-              <td><code class="inline">./scripts/demo-spire-upstreamauthority.sh</code></td>
-              <td>certificate-chain verification back to the Vault-managed root</td>
+              <td>D</td>
+              <td>Identities and entities at scale</td>
+              <td><code class="inline">./scripts/demo-identity-at-scale.sh</code></td>
+              <td>entity counts by X.509 pattern and SPIFFE ID design, merged duplicates, templated policy, stale-entity cleanup</td>
+            </tr>
+            <tr>
+              <td>F</td>
+              <td>Just-in-time database credentials</td>
+              <td><code class="inline">./scripts/demo-k8s-jit.sh</code></td>
+              <td>a Postgres user created on demand, used, then revoked so the credential fails</td>
             </tr>
           </tbody>
         </table>
       </div>
+
+      <div class="callout identity">The presenter runbook, with a step-by-step talk track for every scenario, is <code class="inline">demo/runbooks/workload-identity.md</code>. Recordings of each scenario are in <code class="inline">media/scenario-*.mp4</code>.</div>
 
       <div class="callout success">When the session is over, clean up with <code class="inline">./scripts/teardown.sh</code>. The lab is designed to be disposable, repeatable, and presenter-friendly.</div>
     </section>
@@ -1507,7 +1428,7 @@ vault write auth/spiffe-x509/role/vault-spire-x509-client \
         title: "hashibank-vault",
         summary: "Vault Enterprise is the repo's identity-context and authorization control plane. It accepts Kubernetes workload identity, issues the right artifact for the next hop, and brokers policy-backed outcomes.",
         bullets: [
-          "Default mounts in the story: auth/kubernetes, pki/, spiffe/, auth/spire-jwt, and database/.",
+          "Mounts in the story: auth/kubernetes, auth/spire, pki/, spire-pki/, spiffe/, database/ and identity/.",
           "Canonical issuer: https://vault.demo.internal:18200.",
           "Pod reachability bridge: host.docker.internal."
         ],
@@ -1522,7 +1443,7 @@ vault write auth/spiffe-x509/role/vault-spire-x509-client \
           "Configured with alias_name_source=serviceaccount_name.",
           "Feeds recognizable namespace and service account metadata into downstream SPIFFE subjects."
         ],
-        proof: "Used by payments-api, mtls-backend, and relationship-assistant."
+        proof: "Used by payments-api, mtls-backend and relationship-assistant, and by SPIRE server to reach spire-pki."
       },
       "pki": {
         kicker: "X.509 issuance",
@@ -1533,7 +1454,7 @@ vault write auth/spiffe-x509/role/vault-spire-x509-client \
           "Both peers receive Vault-issued identities.",
           "The business proof happens on the mTLS API, not back inside Vault."
         ],
-        proof: "Scenario 1 returns payment settlement status only after both SPIFFE IDs are checked."
+        proof: "Scenario E returns payment settlement status only after both SPIFFE IDs are checked."
       },
       "spiffe-engine": {
         kicker: "JWT-SVID issuance",
@@ -1544,7 +1465,7 @@ vault write auth/spiffe-x509/role/vault-spire-x509-client \
           "Business metadata is attached at mint time.",
           "The AWS extension would mint a dedicated JWT shape for STS rather than reusing the internal API audience."
         ],
-        proof: "Scenario 2 shows minting, discovery, JWKS retrieval, claim authorization, and the final assistant-ready response."
+        proof: "Scenario C shows minting, discovery, JWKS retrieval, claim authorization, and the final assistant-ready response."
       },
       "payments-api": {
         kicker: "Workload",
@@ -1566,7 +1487,7 @@ vault write auth/spiffe-x509/role/vault-spire-x509-client \
           "SPIFFE URI SAN: spiffe://hashibank.demo/ns/payments/sa/mtls-backend.",
           "Acts as the settlement-status API for the story."
         ],
-        proof: "This is what makes scenario 1 a two-sided trust decision instead of a one-sided client certificate demo."
+        proof: "This is what makes scenario E a two-sided trust decision instead of a one-sided client certificate demo."
       },
       "relationship-assistant": {
         kicker: "Workload",
@@ -1588,51 +1509,73 @@ vault write auth/spiffe-x509/role/vault-spire-x509-client \
           "Enforces aud, sub, application, line_of_business, and customer_data_domain.",
           "Returns business data only after authorization succeeds."
         ],
-        proof: "Scenario 2 proves that the final relying party can validate and authorize the token without learning Vault-native auth semantics."
+        proof: "Scenario C proves that the final relying party can validate and authorize the token without learning Vault-native auth semantics."
       },
       "spire-server": {
         kicker: "SPIRE control plane",
         title: "spire-server",
-        summary: "The SPIRE overlay uses spire-server to issue workload identities and publish the federation bundle used by Vault's auth/spire-jwt configuration. It also consumes Vault as the upstream X.509 authority in the fourth scenario.",
+        summary: "SPIRE server runs as a StatefulSet in the kind cluster. It holds the registration entries, signs workload SVIDs with an intermediate CA that Vault's spire-pki root signs, and publishes the trust bundle that auth/spire fetches.",
         bullets: [
           "Trust domain: spire.hashibank.demo.",
-          "Bundle profile used by Vault: https_web_bundle.",
-          "Upstream authority plugin: upstreamauthority_vault."
+          "Upstream authority plugin: vault, logging in with Kubernetes auth (no static token).",
+          "Bundle endpoint on https://localhost:18444, read by Vault with the https_web_bundle profile."
         ],
-        proof: "It is the source of the SPIRE-issued JWT-SVID in scenario 3 and the CA delegation point in scenario 4."
+        proof: "Scenario A follows a workload SVID up the chain to the Vault root and compares fingerprints."
       },
       "spire-agent": {
         kicker: "Workload API",
         title: "spire-agent",
-        summary: "SPIRE agent is the workload-facing side of the SPIRE overlay. It supplies the JWT-SVID or X.509 materials that the client workload consumes.",
+        summary: "SPIRE agent runs as a DaemonSet. It attests its node with k8s_psat, attests each calling pod with the k8s workload attestor, and serves X.509-SVIDs and JWT-SVIDs over the Workload API socket.",
         bullets: [
-          "Used by the spire client workload.",
-          "Feeds the JWT-SVID used for Vault auth in scenario 3.",
-          "Feeds the X.509 SVID chain inspected in scenario 4."
+          "Node attestation: k8s_psat.",
+          "Workload attestation: k8s, matching k8s:ns and k8s:sa selectors.",
+          "No secret is mounted in the workload pods."
         ],
-        proof: "It keeps the SPIRE story honest: workload identity still originates in SPIRE where attestation is the premise."
+        proof: "It keeps the SPIRE story honest: workload identity originates in SPIRE, where attestation is the premise."
       },
-      "spire-client": {
-        kicker: "SPIRE workload",
-        title: "spire client",
-        summary: "This workload demonstrates the SPIRE-native starting point: fetch a JWT-SVID from SPIRE, authenticate into Vault, and then use Vault for the authorization and credential-brokering step.",
+      "fraud-ops": {
+        kicker: "SPIRE workloads",
+        title: "fraud-ops workloads",
+        summary: "fraud-scorer, fraud-reporter and ledger-sync run in the fraud-ops namespace and get their SPIFFE IDs from SPIRE. Each is onboarded in Vault as a named entity whose alias is its SPIFFE ID.",
         bullets: [
-          "JWT audience for Vault auth: vault-spire-demo.",
-          "Vault auth path: auth/spire-jwt.",
-          "Business proof: dynamic database access."
+          "fraud-scorer: X.509-SVID and mTLS login (scenario A).",
+          "fraud-reporter: spiffe-helper and Vault Agent sidecars (scenario B).",
+          "ledger-sync: scaled to five replicas to compare SPIFFE ID designs (scenario D)."
         ],
-        proof: "It shows that a SPIRE-issued identity can become a Vault policy outcome without inventing a new auth contract."
+        proof: "One templated policy and one group serve every workload in the namespace."
+      },
+      "auth-spire": {
+        kicker: "Relying party",
+        title: "auth/spire",
+        summary: "One Vault SPIFFE auth mount for SPIRE-issued identity. It trusts the SPIRE bundle endpoint and accepts X.509-SVIDs over mTLS and JWT-SVIDs as bearer tokens.",
+        bullets: [
+          "Profile: https_web_bundle, so SPIRE can rotate its CA without a Vault change.",
+          "Role fraud-ops binds ns/fraud-ops/sa/* SPIFFE IDs.",
+          "Entity alias name: the SPIFFE ID."
+        ],
+        proof: "X.509-SVID and JWT-SVID logins from the same workload resolve to the same entity."
       },
       "fraud-db": {
         kicker: "Business proof",
         title: "fraud_alerts",
-        summary: "The Postgres fraud_alerts table is the business proof in the SPIRE-to-Vault scenario. Vault brokers short-lived database credentials, and the workload uses those credentials to query the table.",
+        summary: "The Postgres fraud_alerts table is the business proof in the SPIRE scenarios. Vault brokers short-lived database credentials, and the workload uses them to query the table.",
         bullets: [
           "Read path: database/creds/fraud-readonly.",
-          "Result is also rendered in the fraud web page.",
-          "The table keeps the proof concrete and policy-scoped."
+          "Each login gets a new Postgres user that lives only for the lease.",
+          "In scenario B, Vault Agent renders the credentials to a file for the app."
         ],
-        proof: "The query result proves that the Vault token was useful for a downstream authorization outcome, not just for an auth success screen."
+        proof: "The query result proves that the Vault token was useful for a downstream outcome, not just for an auth success screen."
+      },
+      "database": {
+        kicker: "Credential broker",
+        title: "database/",
+        summary: "Vault's database secrets engine creates a Postgres user for each request and drops it when the lease is revoked or expires.",
+        bullets: [
+          "fraud-readonly: used by the SPIRE workloads (scenarios A and B).",
+          "assistant-insights-readonly: used by relationship-assistant, 5-minute lease, 30-minute maximum (scenario F).",
+          "Revocation drops the user immediately."
+        ],
+        proof: "Scenario F revokes the lease and shows the same credential failing."
       },
       "aws-sts": {
         kicker: "Follow-on pattern",

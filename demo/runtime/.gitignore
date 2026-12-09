@@ -9,3 +9,13 @@ templates/
 trust/
 spire/
 !.gitignore
+
+# Private keys and local secrets: never commit
+*.key
+*-key.pem
+*token*.json
+*generate-root*.txt
+hashibank-vault-perf/
+
+# Evidence captured by demo runs (contains short-lived credentials)
+evidence/

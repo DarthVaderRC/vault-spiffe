@@ -1,0 +1,53 @@
+#!/usr/bin/env bash
+# Scenario B: Vault Agent SPIFFE auto-auth with a SPIRE JWT-SVID, no app code.
+set -euo pipefail
+
+SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+# shellcheck source=lib/common.sh
+source "$SCRIPT_DIR/lib/common.sh"
+
+ACTION="${1:-run}"
+STEPS=(
+  sidecars
+  jwt-svid
+  agent-login
+  app-output
+  rotation
+)
+
+run_internal() {
+  local command="$1"
+  local pause_env="${2:-}"
+
+  compose exec -T demo-tools bash -lc \
+    "export PYTHONPATH=/workspace/demo/python KUBECONFIG=/workspace/demo/runtime/kind/kubeconfig-docker ${pause_env}; python /workspace/demo/scripts/internal/spire_k8s_agent_demo.py '$command'"
+}
+
+run_flow() {
+  local idx
+
+  rm -f "$RUNTIME_DIR/checkpoints/spire-k8s-agent.json"
+  for idx in "${!STEPS[@]}"; do
+    run_internal "${STEPS[$idx]}" "$(demo_pause_env "$idx")"
+  done
+}
+
+case "$ACTION" in
+  run|status|reset)
+    ;;
+  sidecars|jwt-svid|agent-login|app-output|rotation)
+    ;;
+  *)
+    echo "Usage: ./scripts/demo-spire-k8s-agent.sh [status|reset|<step>]" >&2
+    exit 1
+    ;;
+esac
+
+require_spire_k8s_bootstrap
+compose up -d demo-tools postgres-hashibank >/dev/null 2>&1
+
+if [[ "$ACTION" == "run" ]]; then
+  run_flow
+else
+  run_internal "$ACTION"
+fi

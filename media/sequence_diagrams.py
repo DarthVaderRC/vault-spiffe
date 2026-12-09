@@ -236,8 +236,8 @@ def diagrams() -> list[Diagram]:
     out.append(Diagram(
         slug="sequence-k8s-mtls",
         title="Zero-trust mTLS between Kubernetes microservices",
-        subtitle="Kubernetes auth -> Vault PKI X.509-SVIDs -> mutual SPIFFE-ID verification",
-        footer="Workload identity - both peers present Vault-issued SPIFFE certificates",
+        subtitle="Kubernetes auth -> Vault PKI X.509-SVIDs -> mutual SPIFFE-ID verification -> rotation",
+        footer="Both peers present Vault-issued SPIFFE certificates; rotating them adds no entities",
         participants=[
             Participant("payments-api", "frontend workload", "#0f62fe"),
             Participant("Vault", "hashibank.demo", "#8a3ffc"),
@@ -252,76 +252,8 @@ def diagrams() -> list[Diagram]:
             Message(0, 2, "mutual-TLS GET /api/payments/status", "both present SPIFFE SVIDs", "request"),
             Message(2, 2, "verify client SPIFFE-ID, authorize", "", "self"),
             Message(2, 0, "200 payment status", "authorized peer + payment_reference", "response-blue"),
-        ],
-    ))
-
-    # 2. SPIRE JWT-SVID to Vault auth and dynamic Postgres access
-    out.append(Diagram(
-        slug="sequence-spire-jwt",
-        title="SPIRE JWT-SVID to Vault auth and dynamic DB access",
-        subtitle="SPIRE Workload API -> Vault SPIFFE JWT login -> dynamic Postgres credentials",
-        footer="SPIRE identity becomes a Vault token, then a short-lived Postgres login, then fraud data",
-        participants=[
-            Participant("vault-spire-client", "fraud workload", "#0f62fe"),
-            Participant("SPIRE Agent", "Workload API", "#ff832b"),
-            Participant("Vault", "hashibank.demo", "#8a3ffc"),
-            Participant("Postgres", "fraud_alerts", "#007d79"),
-        ],
-        messages=[
-            Message(0, 1, "fetch jwt -audience vault-spire-demo", "Workload API socket", "request"),
-            Message(1, 0, "JWT-SVID", "sub spiffe://spire.hashibank.demo/...", "response"),
-            Message(0, 2, "POST auth/spire-jwt/login", "Authorization: Bearer JWT-SVID", "request"),
-            Message(2, 0, "Vault client token", "fraud-readonly policy", "response"),
-            Message(0, 2, "GET database/creds/fraud-readonly", "vault token", "request"),
-            Message(2, 0, "dynamic Postgres user", "username/password, lease TTL", "response"),
-            Message(0, 3, "SELECT ... FROM fraud_alerts", "login as ephemeral user", "request"),
-            Message(3, 0, "fraud alert rows", "rendered to fraud dashboard", "response-blue"),
-        ],
-    ))
-
-    # 2A. SPIRE X.509-SVID to Vault auth and dynamic Postgres access
-    out.append(Diagram(
-        slug="sequence-spire-x509",
-        title="SPIRE X.509-SVID to Vault auth and dynamic DB access",
-        subtitle="SPIRE Workload API -> Vault SPIFFE X.509 login (mTLS) -> dynamic Postgres credentials",
-        footer="SPIRE X.509 identity becomes a Vault token via certificate-based mTLS authentication, then a short-lived Postgres login, then fraud data",
-        participants=[
-            Participant("vault-spire-client", "fraud workload", "#0f62fe"),
-            Participant("SPIRE Agent", "Workload API", "#ff832b"),
-            Participant("Vault", "hashibank.demo", "#8a3ffc"),
-            Participant("Postgres", "fraud_alerts", "#007d79"),
-        ],
-        messages=[
-            Message(0, 1, "fetch x509 -socketPath /run/spire/agent/public/api.sock", "Workload API socket", "request"),
-            Message(1, 0, "X.509-SVID + private key + bundle", "SPIFFE ID in cert SAN, 15min TTL", "response"),
-            Message(0, 2, "POST auth/spiffe-x509/login (mTLS)", "client cert: X.509-SVID", "request"),
-            Message(2, 2, "fetch SPIRE bundle, validate cert chain", "Leaf → Intermediate → Root (bundle)", "self"),
-            Message(2, 0, "Vault client token", "fraud-readonly policy", "response"),
-            Message(0, 2, "GET database/creds/fraud-readonly", "vault token", "request"),
-            Message(2, 0, "dynamic Postgres user", "username/password, lease TTL", "response"),
-            Message(0, 3, "SELECT ... FROM fraud_alerts", "login as ephemeral user", "request"),
-            Message(3, 0, "fraud alert rows", "rendered to fraud dashboard", "response-blue"),
-        ],
-    ))
-
-    # 3. Vault as SPIRE upstream authority
-    out.append(Diagram(
-        slug="sequence-spire-upstreamauthority",
-        title="Vault as SPIRE upstream authority",
-        subtitle="SPIRE signs SVIDs under a Vault-managed root -> chain verified with openssl",
-        footer="X.509 CA delegation - the SPIRE workload SVID chains back to the Vault root",
-        participants=[
-            Participant("Vault", "spire-pki (root CA)", "#8a3ffc"),
-            Participant("SPIRE Agent", "SVID issuer", "#ff832b"),
-            Participant("Verifier", "openssl verify", "#007d79"),
-        ],
-        messages=[
-            Message(0, 1, "upstream intermediate via upstreamauthority_vault", "SPIRE signs under Vault root", "response"),
-            Message(2, 0, "GET spire-pki/cert/ca", "Vault-managed SPIRE root", "request"),
-            Message(0, 2, "SPIRE root CA", "fingerprint == SPIRE bootstrap bundle", "response"),
-            Message(2, 1, "spire-agent api fetch x509", "Workload API socket", "request"),
-            Message(1, 2, "X.509-SVID chain", "leaf + issuing intermediate", "response"),
-            Message(2, 2, "openssl verify -> chains to Vault root", "", "self"),
+            Message(0, 1, "rotation: log in + reissue, 3 times", "same SPIFFE ID in each request", "request"),
+            Message(1, 0, "3 X.509-SVIDs, 3 serial numbers", "still 1 Vault entity", "response"),
         ],
     ))
 
@@ -345,6 +277,95 @@ def diagrams() -> list[Diagram]:
             Message(2, 1, "POST spiffe-default-issuer/role/.../mintjwt", "audience=perf-replica-issuer-check", "request"),
             Message(1, 2, "JWT-SVID", "iss claim under inspection", "response"),
             Message(2, 2, "decode iss == replica API address", "", "self"),
+        ],
+    ))
+
+    # 5. Scenario A: SPIRE in Kubernetes, from attestation to database access
+    out.append(Diagram(
+        slug="sequence-spire-k8s-x509",
+        title="SPIRE in Kubernetes: attestation to database access",
+        subtitle="Vault roots SPIRE -> SPIRE attests node and pod -> X.509-SVID login to Vault -> dynamic Postgres user",
+        footer="SPIRE answers which workload this is; Vault decides what it may do and brokers a 15-minute database login",
+        participants=[
+            Participant("fraud-scorer", "pod, ns fraud-ops", "#0f62fe"),
+            Participant("SPIRE Agent", "DaemonSet, Workload API", "#ff832b"),
+            Participant("SPIRE Server", "spire-system", "#ff832b"),
+            Participant("Vault", "spire-pki + auth/spire", "#8a3ffc"),
+            Participant("Postgres", "fraud_alerts", "#007d79"),
+        ],
+        messages=[
+            Message(2, 3, "k8s auth login, sign SPIRE intermediate", "UpstreamAuthority vault, own SA token", "request"),
+            Message(3, 2, "intermediate CA", "chains to spire-pki root", "response"),
+            Message(1, 2, "node attestation: k8s_psat", "projected SA token", "request"),
+            Message(2, 1, "agent SVID + entries for this node", "", "response"),
+            Message(0, 1, "fetch X.509-SVID", "Workload API socket, nothing mounted", "request"),
+            Message(1, 1, "ask kubelet, match ns + sa selectors", "", "self"),
+            Message(1, 0, "X.509-SVID + key + bundle", ".../sa/fraud-scorer, 15 min", "response"),
+            Message(0, 3, "POST auth/spire/login (mTLS)", "client cert: X.509-SVID", "request"),
+            Message(3, 3, "verify via SPIRE bundle, role ns/fraud-ops/sa/*", "", "self"),
+            Message(3, 0, "Vault token", "entity alias = SPIFFE ID", "response"),
+            Message(0, 3, "GET database/creds/fraud-readonly", "", "request"),
+            Message(3, 0, "dynamic Postgres user", "15 min lease, revoked after", "response"),
+            Message(0, 4, "SELECT ... FROM fraud_alerts", "login as the dynamic user", "request"),
+            Message(4, 0, "fraud alert rows", "", "response-blue"),
+        ],
+    ))
+
+    # 6. Scenario B: Vault Agent SPIFFE auto-auth with a SPIRE JWT-SVID
+    out.append(Diagram(
+        slug="sequence-spire-k8s-agent",
+        title="Vault Agent SPIFFE auto-auth with a SPIRE JWT-SVID",
+        subtitle="spiffe-helper writes the JWT-SVID -> Vault Agent logs in and renders credentials -> the app reads a file",
+        footer="No Vault or SPIFFE code in the app: the SVID, Vault token and database user all rotate without a restart",
+        participants=[
+            Participant("app", "fraud-reporter", "#0f62fe"),
+            Participant("Vault Agent", "sidecar, auto_auth", "#8a3ffc"),
+            Participant("spiffe-helper", "sidecar", "#ff832b"),
+            Participant("SPIRE Agent", "Workload API", "#ff832b"),
+            Participant("Vault", "auth/spire", "#8a3ffc"),
+            Participant("Postgres", "fraud_alerts", "#007d79"),
+        ],
+        messages=[
+            Message(2, 3, "fetch JWT-SVID", "audience vault-spire-demo", "request"),
+            Message(3, 2, "JWT-SVID, 60 s", "sub spiffe://.../sa/fraud-reporter", "response"),
+            Message(2, 2, "write jwt_svid.token", "", "self"),
+            Message(1, 4, "auto_auth spiffe: POST auth/spire/login", "type=jwt, svid_token_file, role fraud-reporter", "request"),
+            Message(4, 1, "Vault token, 60 s", "entity alias = SPIFFE ID", "response"),
+            Message(1, 4, "GET database/creds/fraud-readonly", "", "request"),
+            Message(4, 1, "dynamic Postgres user", "", "response"),
+            Message(1, 1, "render db.json", "", "self"),
+            Message(0, 5, "SELECT count(*) FROM fraud_alerts", "credentials read from db.json", "request"),
+            Message(5, 0, "open_fraud_alerts=5", "", "response-blue"),
+            Message(2, 2, "refresh at half-life", "", "self"),
+            Message(1, 4, "token file changed: log in again", "new token, new DB user, old lease revoked", "request"),
+            Message(1, 1, "re-render db.json", "", "self"),
+        ],
+    ))
+
+    # 7. Scenario D: identity and entity management at scale
+    out.append(Diagram(
+        slug="sequence-entity-scale",
+        title="Identity and entity management at scale",
+        subtitle="Onboard before first login -> logins land on named entities -> hygiene against SPIRE entries",
+        footer="Entities come from logins, never from certificates; name the service, not the replica, and clean up on a schedule",
+        participants=[
+            Participant("Onboarding", "pipeline", "#007d79"),
+            Participant("SPIRE Server", "registration entries", "#ff832b"),
+            Participant("ledger-sync", "5 replicas", "#0f62fe"),
+            Participant("Vault auth", "auth/spire, auth/kubernetes", "#8a3ffc"),
+            Participant("Vault identity", "entities, aliases, groups", "#8a3ffc"),
+            Participant("Hygiene job", "scheduled", "#007d79"),
+        ],
+        messages=[
+            Message(0, 1, "entry per service", ".../sa/ledger-sync", "request"),
+            Message(0, 4, "named entity + alias per auth mount", "metadata team, env, service; group membership", "request"),
+            Message(2, 3, "5 logins with one SPIFFE ID", "X.509 or JWT", "request"),
+            Message(3, 4, "alias matched: 1 entity, 1 client", "", "response"),
+            Message(3, 2, "token: templated + group policies", "kv/data/apps/{{identity.entity.name}}/*", "response"),
+            Message(3, 4, "per-pod IDs (k8s:pod-uid): 5 entities", "same traffic, 5x the entities", "response-red"),
+            Message(5, 1, "list registration entries", "source of truth", "request"),
+            Message(5, 4, "LIST identity/entity/id", "compare aliases with entries", "request"),
+            Message(5, 4, "POST identity/entity/batch-delete", "stale per-pod entities", "request"),
         ],
     ))
 

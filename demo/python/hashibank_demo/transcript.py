@@ -21,6 +21,31 @@ class DemoCommandError(RuntimeError):
 
 _PAUSE_FIRST_CALL_SEEN = False
 
+# Step numbering for the checkpoint this process runs (one per process).
+_CHECKPOINT_NUMBER: int | None = None
+_CALL_NUMBER = 0
+
+
+def set_checkpoint(steps: list[Any], step_id: str) -> None:
+    """Number this checkpoint's calls <checkpoint>.<call> in their headings.
+
+    Prints nothing. The runbook uses the same numbers, so the presenter can
+    follow along; all narration stays in the runbook, off screen.
+    """
+    global _CHECKPOINT_NUMBER, _CALL_NUMBER
+
+    _CHECKPOINT_NUMBER = [step.id for step in steps].index(step_id) + 1
+    _CALL_NUMBER = 0
+
+
+def _next_label() -> str:
+    global _CALL_NUMBER
+
+    if _CHECKPOINT_NUMBER is None:
+        return ""
+    _CALL_NUMBER += 1
+    return f"{_CHECKPOINT_NUMBER}.{_CALL_NUMBER}"
+
 
 def _maybe_pause() -> None:
     """Pause before a presenter-facing call so output does not scroll away.
@@ -58,14 +83,6 @@ def shell_quote(value: str | Path) -> str:
     return shlex.quote(str(value))
 
 
-def demo_relative_path(value: str | Path) -> str:
-    candidate = Path(value)
-    try:
-        return str(candidate.relative_to(DEMO_COMMAND_CWD))
-    except ValueError:
-        return str(candidate)
-
-
 def run_text_command(
     title: str,
     command: str,
@@ -74,8 +91,9 @@ def run_text_command(
     show_command: bool = True,
 ) -> str:
     prepared = _prepare_command(command)
+    label = _next_label()
     _maybe_pause()
-    _print_heading(title)
+    _print_heading(title, label)
     if show_command:
         _print_command(prepared)
     output = _run_shell(prepared, env=env)
@@ -111,21 +129,37 @@ def run_captured(command: str, *, env: dict[str, str] | None = None) -> str:
     return _run_shell(_prepare_command(command), env=env)
 
 
+SECRET_FIELDS = frozenset({"client_token", "accessor", "private_key", "password", "secret_id"})
+
+
+def redact_secrets(data: Any) -> Any:
+    """Return a copy of data with token, key and password values replaced.
+
+    Used for anything shown on screen or recorded, so no usable credential
+    ends up in a transcript or a video.
+    """
+    if isinstance(data, dict):
+        return {
+            key: "(redacted)" if key in SECRET_FIELDS and value else redact_secrets(value)
+            for key, value in data.items()
+        }
+    if isinstance(data, list):
+        return [redact_secrets(item) for item in data]
+    return data
+
+
 def print_json(title: str, data: Any, *, command: str | None = None) -> None:
     """Print a heading, an optional clean command line, and pretty JSON.
 
     The full object is shown (json.dumps indent=2); this is not a curated
     summary.
     """
+    label = _next_label()
     _maybe_pause()
-    _print_heading(title)
+    _print_heading(title, label)
     if command:
         _print_command(_prepare_command(command))
     print(json.dumps(data, indent=2, default=str))
-
-
-def print_highlights(*lines: str) -> None:
-    _ = lines
 
 
 def print_info(*lines: str) -> None:
@@ -156,22 +190,13 @@ def print_reset(scenario: str, _checkpoint_file: str, *, extra_lines: list[str] 
         print(line)
 
 
-def print_step_footer(state: dict[str, Any], _script_name: str, *, extra_lines: list[str] | None = None) -> None:
-    entries = [line for line in extra_lines or [] if line]
-    if not entries:
-        return
-    print()
-    for line in entries:
-        print(line)
-
-
 def _prepare_command(command: str) -> str:
     return textwrap.dedent(command).strip()
 
 
-def _print_heading(title: str) -> None:
+def _print_heading(title: str, label: str = "") -> None:
     print()
-    print(f"=== {title} ===")
+    print(f"=== {label} {title} ===" if label else f"=== {title} ===")
     print()
 
 

@@ -286,7 +286,7 @@ run_workflow() {
     "$TLS_DIR"
 
   ensure_demo_tls_root_ca
-  ensure_demo_server_cert "$REPLICA_SERVICE" "$REPLICA_SERVICE"
+  ensure_demo_server_cert "$REPLICA_SERVICE" "$REPLICA_SERVICE" "DNS:localhost" "IP:127.0.0.1"
 
   echo "Starting performance replica Vault cluster..."
   compose up -d --build "$REPLICA_SERVICE" demo-tools >/dev/null 2>&1

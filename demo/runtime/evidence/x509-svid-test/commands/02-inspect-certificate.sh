@@ -1,1 +1,0 @@
-openssl x509 -in /workspace/demo/runtime/evidence/x509-svid-test/certificates/svid.0.pem -text -noout

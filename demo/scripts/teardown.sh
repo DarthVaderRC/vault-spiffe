@@ -19,5 +19,5 @@ HashiBank demo stack stopped and local generated artifacts removed.
 
 To start again from a clean state:
   ./scripts/bootstrap.sh
-  ./scripts/bootstrap.sh spire
+  ./scripts/bootstrap.sh spire-k8s
 EOF
