@@ -1,0 +1,149 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1000" role="img" aria-label="Demo architecture: Vault and Postgres in Docker Compose, SPIRE and the workloads in a kind cluster">
+<defs><style type="text/css"><![CDATA[@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap');]]></style><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#161616"/></marker></defs>
+<rect x="0" y="0" width="1600" height="1000" fill="#ffffff"/>
+<rect x="0" y="0" width="6" height="1000" fill="#0f62fe"/>
+<text x="48" y="62" font-family="IBM Plex Sans" font-size="30" font-weight="700" fill="#161616" text-anchor="start">Demo architecture: Vault and SPIRE in Kubernetes</text>
+<text x="48" y="96" font-family="IBM Plex Sans" font-size="17" font-weight="400" fill="#525252" text-anchor="start">Vault and Postgres run in Docker Compose on the host; SPIRE and every workload run in a kind cluster</text>
+<rect x="48" y="112" width="80" height="4" fill="#0f62fe"/>
+<rect x="48" y="150" width="476" height="790" fill="none" stroke="#c6c6c6" stroke-width="1.5"/>
+<text x="64" y="176" font-family="IBM Plex Sans" font-size="14" font-weight="600" fill="#525252" text-anchor="start">Docker Compose on the host</text>
+<rect x="72" y="192" width="428" height="470" fill="#ffffff" stroke="#8a3ffc" stroke-width="2"/>
+<rect x="72" y="192" width="428" height="6" fill="#8a3ffc"/>
+<text x="88" y="226" font-family="IBM Plex Sans" font-size="17" font-weight="600" fill="#161616" text-anchor="start">Vault Enterprise</text>
+<text x="88" y="250" font-family="IBM Plex Mono" font-size="12" font-weight="400" fill="#525252" text-anchor="start">hashibank-vault, https://localhost:18200</text>
+<rect x="92" y="276" width="388" height="40" fill="#f4f4f4"/>
+<text x="106" y="301" font-family="IBM Plex Mono" font-size="14" font-weight="500" fill="#161616" text-anchor="start">spire-pki</text>
+<text x="250" y="301" font-family="IBM Plex Sans" font-size="13" font-weight="400" fill="#525252" text-anchor="start">SPIRE&#x27;s upstream root CA</text>
+<rect x="92" y="328" width="388" height="40" fill="#f4f4f4"/>
+<text x="106" y="353" font-family="IBM Plex Mono" font-size="14" font-weight="500" fill="#161616" text-anchor="start">auth/spire</text>
+<text x="250" y="353" font-family="IBM Plex Sans" font-size="13" font-weight="400" fill="#525252" text-anchor="start">logins with SPIRE SVIDs</text>
+<rect x="92" y="380" width="388" height="40" fill="#f4f4f4"/>
+<text x="106" y="405" font-family="IBM Plex Mono" font-size="14" font-weight="500" fill="#161616" text-anchor="start">auth/kubernetes</text>
+<text x="250" y="405" font-family="IBM Plex Sans" font-size="13" font-weight="400" fill="#525252" text-anchor="start">service account logins</text>
+<rect x="92" y="432" width="388" height="40" fill="#f4f4f4"/>
+<text x="106" y="457" font-family="IBM Plex Mono" font-size="14" font-weight="500" fill="#161616" text-anchor="start">pki</text>
+<text x="250" y="457" font-family="IBM Plex Sans" font-size="13" font-weight="400" fill="#525252" text-anchor="start">X.509-SVIDs for hashibank.demo</text>
+<rect x="92" y="484" width="388" height="40" fill="#f4f4f4"/>
+<text x="106" y="509" font-family="IBM Plex Mono" font-size="14" font-weight="500" fill="#161616" text-anchor="start">spiffe</text>
+<text x="250" y="509" font-family="IBM Plex Sans" font-size="13" font-weight="400" fill="#525252" text-anchor="start">JWT-SVIDs with business claims</text>
+<rect x="92" y="536" width="388" height="40" fill="#f4f4f4"/>
+<text x="106" y="561" font-family="IBM Plex Mono" font-size="14" font-weight="500" fill="#161616" text-anchor="start">database</text>
+<text x="250" y="561" font-family="IBM Plex Sans" font-size="13" font-weight="400" fill="#525252" text-anchor="start">dynamic Postgres users</text>
+<rect x="92" y="588" width="388" height="40" fill="#f4f4f4"/>
+<text x="106" y="613" font-family="IBM Plex Mono" font-size="14" font-weight="500" fill="#161616" text-anchor="start">identity</text>
+<text x="250" y="613" font-family="IBM Plex Sans" font-size="13" font-weight="400" fill="#525252" text-anchor="start">named entities, aliases, groups</text>
+<rect x="72" y="686" width="428" height="104" fill="#ffffff" stroke="#007d79" stroke-width="2"/>
+<rect x="72" y="686" width="428" height="6" fill="#007d79"/>
+<text x="88" y="720" font-family="IBM Plex Sans" font-size="17" font-weight="600" fill="#161616" text-anchor="start">Postgres</text>
+<text x="88" y="744" font-family="IBM Plex Mono" font-size="12" font-weight="400" fill="#525252" text-anchor="start">127.0.0.1:15432</text>
+<text x="88" y="764" font-family="IBM Plex Mono" font-size="12" font-weight="400" fill="#525252" text-anchor="start">fraud_alerts, customer_relationships</text>
+<rect x="72" y="814" width="428" height="104" fill="#ffffff" stroke="#525252" stroke-width="2"/>
+<rect x="72" y="814" width="428" height="6" fill="#525252"/>
+<text x="88" y="848" font-family="IBM Plex Sans" font-size="17" font-weight="600" fill="#161616" text-anchor="start">demo-tools</text>
+<text x="88" y="872" font-family="IBM Plex Mono" font-size="12" font-weight="400" fill="#525252" text-anchor="start">runs the scenario scripts</text>
+<text x="88" y="892" font-family="IBM Plex Mono" font-size="12" font-weight="400" fill="#525252" text-anchor="start">vault, kubectl and SPIRE CLIs</text>
+<rect x="600" y="150" width="952" height="790" fill="none" stroke="#c6c6c6" stroke-width="1.5"/>
+<text x="616" y="176" font-family="IBM Plex Sans" font-size="14" font-weight="600" fill="#525252" text-anchor="start">kind cluster</text>
+<text x="1536" y="176" font-family="IBM Plex Mono" font-size="12" font-weight="400" fill="#525252" text-anchor="end">vault-spiffe</text>
+<rect x="624" y="192" width="904" height="150" fill="none" stroke="#ff832b" stroke-width="1.5" stroke-dasharray="6 5"/>
+<text x="640" y="218" font-family="IBM Plex Sans" font-size="14" font-weight="600" fill="#525252" text-anchor="start">spire-system</text>
+<text x="1512" y="218" font-family="IBM Plex Mono" font-size="12" font-weight="400" fill="#525252" text-anchor="end">trust domain spire.hashibank.demo</text>
+<rect x="648" y="232" width="420" height="92" fill="#ffffff" stroke="#ff832b" stroke-width="2"/>
+<rect x="648" y="232" width="420" height="6" fill="#ff832b"/>
+<text x="664" y="266" font-family="IBM Plex Sans" font-size="17" font-weight="600" fill="#161616" text-anchor="start">SPIRE server</text>
+<text x="664" y="290" font-family="IBM Plex Mono" font-size="12" font-weight="400" fill="#525252" text-anchor="start">StatefulSet, UpstreamAuthority vault</text>
+<text x="664" y="310" font-family="IBM Plex Mono" font-size="12" font-weight="400" fill="#525252" text-anchor="start">bundle endpoint, host port 18444</text>
+<rect x="1092" y="232" width="412" height="92" fill="#ffffff" stroke="#ff832b" stroke-width="2"/>
+<rect x="1092" y="232" width="412" height="6" fill="#ff832b"/>
+<text x="1108" y="266" font-family="IBM Plex Sans" font-size="17" font-weight="600" fill="#161616" text-anchor="start">SPIRE agent</text>
+<text x="1108" y="290" font-family="IBM Plex Mono" font-size="12" font-weight="400" fill="#525252" text-anchor="start">DaemonSet, k8s_psat node attestation</text>
+<text x="1108" y="310" font-family="IBM Plex Mono" font-size="12" font-weight="400" fill="#525252" text-anchor="start">k8s workload attestor, Workload API</text>
+<rect x="624" y="362" width="904" height="236" fill="none" stroke="#ff832b" stroke-width="1.5" stroke-dasharray="6 5"/>
+<text x="640" y="388" font-family="IBM Plex Sans" font-size="14" font-weight="600" fill="#525252" text-anchor="start">fraud-ops</text>
+<text x="1512" y="388" font-family="IBM Plex Mono" font-size="12" font-weight="400" fill="#525252" text-anchor="end">SPIFFE IDs from SPIRE</text>
+<rect x="648" y="402" width="262" height="176" fill="#ffffff" stroke="#0f62fe" stroke-width="2"/>
+<rect x="648" y="402" width="262" height="6" fill="#0f62fe"/>
+<text x="664" y="436" font-family="IBM Plex Sans" font-size="17" font-weight="600" fill="#161616" text-anchor="start">fraud-scorer</text>
+<text x="664" y="460" font-family="IBM Plex Mono" font-size="12" font-weight="400" fill="#525252" text-anchor="start">X.509-SVID</text>
+<text x="664" y="480" font-family="IBM Plex Mono" font-size="12" font-weight="400" fill="#525252" text-anchor="start">mTLS login to Vault</text>
+<text x="664" y="500" font-family="IBM Plex Mono" font-size="12" font-weight="400" fill="#525252" text-anchor="start">dynamic DB user</text>
+<rect x="872" y="540" width="24" height="24" fill="#161616"/>
+<text x="884" y="557" font-family="IBM Plex Sans" font-size="13" font-weight="600" fill="#ffffff" text-anchor="middle">D</text>
+<rect x="842" y="540" width="24" height="24" fill="#161616"/>
+<text x="854" y="557" font-family="IBM Plex Sans" font-size="13" font-weight="600" fill="#ffffff" text-anchor="middle">A</text>
+<rect x="926" y="402" width="320" height="176" fill="#ffffff" stroke="#0f62fe" stroke-width="2"/>
+<rect x="926" y="402" width="320" height="6" fill="#0f62fe"/>
+<text x="942" y="436" font-family="IBM Plex Sans" font-size="17" font-weight="600" fill="#161616" text-anchor="start">fraud-reporter</text>
+<text x="942" y="460" font-family="IBM Plex Mono" font-size="12" font-weight="400" fill="#525252" text-anchor="start">spiffe-helper: JWT-SVID</text>
+<text x="942" y="480" font-family="IBM Plex Mono" font-size="12" font-weight="400" fill="#525252" text-anchor="start">vault-agent: auto-auth,</text>
+<text x="942" y="500" font-family="IBM Plex Mono" font-size="12" font-weight="400" fill="#525252" text-anchor="start">  renders db.json</text>
+<text x="942" y="520" font-family="IBM Plex Mono" font-size="12" font-weight="400" fill="#525252" text-anchor="start">app: reads the file</text>
+<rect x="1208" y="540" width="24" height="24" fill="#161616"/>
+<text x="1220" y="557" font-family="IBM Plex Sans" font-size="13" font-weight="600" fill="#ffffff" text-anchor="middle">B</text>
+<rect x="1262" y="402" width="242" height="176" fill="#ffffff" stroke="#0f62fe" stroke-width="2"/>
+<rect x="1262" y="402" width="242" height="6" fill="#0f62fe"/>
+<text x="1278" y="436" font-family="IBM Plex Sans" font-size="17" font-weight="600" fill="#161616" text-anchor="start">ledger-sync</text>
+<text x="1278" y="460" font-family="IBM Plex Mono" font-size="12" font-weight="400" fill="#525252" text-anchor="start">1 to 5 replicas</text>
+<text x="1278" y="480" font-family="IBM Plex Mono" font-size="12" font-weight="400" fill="#525252" text-anchor="start">per-service vs</text>
+<text x="1278" y="500" font-family="IBM Plex Mono" font-size="12" font-weight="400" fill="#525252" text-anchor="start">per-pod SPIFFE IDs</text>
+<rect x="1466" y="540" width="24" height="24" fill="#161616"/>
+<text x="1478" y="557" font-family="IBM Plex Sans" font-size="13" font-weight="600" fill="#ffffff" text-anchor="middle">D</text>
+<rect x="624" y="618" width="440" height="196" fill="none" stroke="#8a3ffc" stroke-width="1.5" stroke-dasharray="6 5"/>
+<text x="640" y="644" font-family="IBM Plex Sans" font-size="14" font-weight="600" fill="#525252" text-anchor="start">payments</text>
+<text x="1048" y="644" font-family="IBM Plex Mono" font-size="12" font-weight="400" fill="#525252" text-anchor="end">hashibank.demo</text>
+<rect x="648" y="658" width="192" height="136" fill="#ffffff" stroke="#0f62fe" stroke-width="2"/>
+<rect x="648" y="658" width="192" height="6" fill="#0f62fe"/>
+<text x="664" y="692" font-family="IBM Plex Sans" font-size="17" font-weight="600" fill="#161616" text-anchor="start">payments-api</text>
+<text x="664" y="716" font-family="IBM Plex Mono" font-size="12" font-weight="400" fill="#525252" text-anchor="start">Vault PKI</text>
+<text x="664" y="736" font-family="IBM Plex Mono" font-size="12" font-weight="400" fill="#525252" text-anchor="start">X.509-SVID</text>
+<rect x="802" y="756" width="24" height="24" fill="#161616"/>
+<text x="814" y="773" font-family="IBM Plex Sans" font-size="13" font-weight="600" fill="#ffffff" text-anchor="middle">E</text>
+<rect x="856" y="658" width="184" height="136" fill="#ffffff" stroke="#0f62fe" stroke-width="2"/>
+<rect x="856" y="658" width="184" height="6" fill="#0f62fe"/>
+<text x="872" y="692" font-family="IBM Plex Sans" font-size="17" font-weight="600" fill="#161616" text-anchor="start">mtls-backend</text>
+<text x="872" y="716" font-family="IBM Plex Mono" font-size="12" font-weight="400" fill="#525252" text-anchor="start">Vault PKI</text>
+<text x="872" y="736" font-family="IBM Plex Mono" font-size="12" font-weight="400" fill="#525252" text-anchor="start">X.509-SVID</text>
+<rect x="1002" y="756" width="24" height="24" fill="#161616"/>
+<text x="1014" y="773" font-family="IBM Plex Sans" font-size="13" font-weight="600" fill="#ffffff" text-anchor="middle">E</text>
+<path d="M 840 740 L 852 740" fill="none" stroke="#0043ce" stroke-width="2" marker-end="url(#arrow)"/>
+<rect x="1088" y="618" width="440" height="196" fill="none" stroke="#8a3ffc" stroke-width="1.5" stroke-dasharray="6 5"/>
+<text x="1104" y="644" font-family="IBM Plex Sans" font-size="14" font-weight="600" fill="#525252" text-anchor="start">assistants</text>
+<text x="1512" y="644" font-family="IBM Plex Mono" font-size="12" font-weight="400" fill="#525252" text-anchor="end">hashibank.demo</text>
+<rect x="1112" y="658" width="216" height="136" fill="#ffffff" stroke="#0f62fe" stroke-width="2"/>
+<rect x="1112" y="658" width="216" height="6" fill="#0f62fe"/>
+<text x="1128" y="692" font-family="IBM Plex Sans" font-size="17" font-weight="600" fill="#161616" text-anchor="start">relationship-assistant</text>
+<text x="1128" y="716" font-family="IBM Plex Mono" font-size="12" font-weight="400" fill="#525252" text-anchor="start">JWT-SVID from Vault</text>
+<text x="1128" y="736" font-family="IBM Plex Mono" font-size="12" font-weight="400" fill="#525252" text-anchor="start">JIT DB credentials</text>
+<rect x="1290" y="756" width="24" height="24" fill="#161616"/>
+<text x="1302" y="773" font-family="IBM Plex Sans" font-size="13" font-weight="600" fill="#ffffff" text-anchor="middle">F</text>
+<rect x="1260" y="756" width="24" height="24" fill="#161616"/>
+<text x="1272" y="773" font-family="IBM Plex Sans" font-size="13" font-weight="600" fill="#ffffff" text-anchor="middle">C</text>
+<rect x="1344" y="658" width="160" height="136" fill="#ffffff" stroke="#0f62fe" stroke-width="2"/>
+<rect x="1344" y="658" width="160" height="6" fill="#0f62fe"/>
+<text x="1360" y="692" font-family="IBM Plex Sans" font-size="17" font-weight="600" fill="#161616" text-anchor="start">jwt-consumer</text>
+<text x="1360" y="716" font-family="IBM Plex Mono" font-size="12" font-weight="400" fill="#525252" text-anchor="start">checks JWT-SVID</text>
+<text x="1360" y="736" font-family="IBM Plex Mono" font-size="12" font-weight="400" fill="#525252" text-anchor="start">via JWKS</text>
+<rect x="1466" y="756" width="24" height="24" fill="#161616"/>
+<text x="1478" y="773" font-family="IBM Plex Sans" font-size="13" font-weight="600" fill="#ffffff" text-anchor="middle">C</text>
+<text x="640" y="846" font-family="IBM Plex Mono" font-size="12" font-weight="400" fill="#525252" text-anchor="start">1  SPIRE server logs in with auth/kubernetes; Vault spire-pki signs its intermediate CA</text>
+<text x="640" y="864" font-family="IBM Plex Mono" font-size="12" font-weight="400" fill="#525252" text-anchor="start">2  Vault fetches the SPIRE bundle to verify SVIDs presented to auth/spire</text>
+<text x="640" y="882" font-family="IBM Plex Mono" font-size="12" font-weight="400" fill="#525252" text-anchor="start">3  fraud-ops pods log in to auth/spire with their SVIDs</text>
+<text x="640" y="900" font-family="IBM Plex Mono" font-size="12" font-weight="400" fill="#525252" text-anchor="start">4  payments and assistants pods log in to auth/kubernetes with service account tokens</text>
+<text x="640" y="918" font-family="IBM Plex Mono" font-size="12" font-weight="400" fill="#525252" text-anchor="start">5  Pods reach Vault and Postgres through host.docker.internal</text>
+<path d="M 648 262 C 580 262, 560 296, 504 296" fill="none" stroke="#161616" stroke-width="2" marker-end="url(#arrow)"/>
+<circle cx="574" cy="268" r="13" fill="#0f62fe"/>
+<text x="574" y="273" font-family="IBM Plex Sans" font-size="13" font-weight="700" fill="#ffffff" text-anchor="middle">1</text>
+<path d="M 504 342 C 570 342, 590 304, 644 304" fill="none" stroke="#525252" stroke-width="2" stroke-dasharray="7 5" marker-end="url(#arrow)"/>
+<circle cx="560" cy="318" r="13" fill="#0f62fe"/>
+<text x="560" y="323" font-family="IBM Plex Sans" font-size="13" font-weight="700" fill="#ffffff" text-anchor="middle">2</text>
+<path d="M 624 470 C 560 470, 560 354, 504 354" fill="none" stroke="#161616" stroke-width="2" marker-end="url(#arrow)"/>
+<circle cx="560" cy="420" r="13" fill="#0f62fe"/>
+<text x="560" y="425" font-family="IBM Plex Sans" font-size="13" font-weight="700" fill="#ffffff" text-anchor="middle">3</text>
+<path d="M 624 700 C 560 700, 560 400, 504 400" fill="none" stroke="#161616" stroke-width="2" marker-end="url(#arrow)"/>
+<circle cx="560" cy="560" r="13" fill="#0f62fe"/>
+<text x="560" y="565" font-family="IBM Plex Sans" font-size="13" font-weight="700" fill="#ffffff" text-anchor="middle">4</text>
+<path d="M 624 770 C 570 770, 560 738, 504 738" fill="none" stroke="#525252" stroke-width="2" stroke-dasharray="7 5" marker-end="url(#arrow)"/>
+<circle cx="566" cy="760" r="13" fill="#0f62fe"/>
+<text x="566" y="765" font-family="IBM Plex Sans" font-size="13" font-weight="700" fill="#ffffff" text-anchor="middle">5</text>
+<text x="48" y="972" font-family="IBM Plex Mono" font-size="12" font-weight="400" fill="#525252" text-anchor="start">SPIRE attests and issues identities; Vault is SPIRE&#x27;s root of trust, verifies its SVIDs and brokers access</text>
+</svg>
