@@ -202,8 +202,12 @@ wait_for_https() {
 }
 
 wait_for_postgres() {
+  # On a fresh volume the image's init scripts run on a temporary server that
+  # listens only on the Unix socket, so a socket check can pass before the
+  # hashibank database exists. Require TCP and a real query instead.
   for _ in $(seq 1 60); do
-    if compose exec -T postgres-hashibank pg_isready -U postgres -d hashibank >/dev/null 2>&1; then
+    if compose exec -T postgres-hashibank pg_isready -h 127.0.0.1 -U postgres -d hashibank >/dev/null 2>&1 \
+      && compose exec -T postgres-hashibank psql -h 127.0.0.1 -U postgres -d hashibank -tAc 'SELECT 1' >/dev/null 2>&1; then
       return 0
     fi
     sleep 2
