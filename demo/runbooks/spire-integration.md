@@ -26,11 +26,11 @@ GitHub plays a video inline only when it is uploaded as an attachment. To embed:
 
 | Scenario | Recording |
 |---|---|
-| A. Attestation to database access | `media/spire-k8s-x509.mp4` (fallback recording) |
-| B. Vault Agent sidecar, no app code | `media/spire-k8s-agent.mp4` |
-| C. Vault-minted JWT-SVID | `media/k8s-jwt.mp4` |
-| E. Vault PKI X.509-SVID and rotation | `media/k8s-mtls.mp4` |
-| D. Identities and entities at scale | `media/identity-at-scale.mp4` |
+| A. Attestation to database access | `media/scenario-a-spire-k8s-x509.mp4` (fallback recording) |
+| B. Vault Agent sidecar, no app code | `media/scenario-b-spire-k8s-agent.mp4` |
+| C. Vault-minted JWT-SVID | `media/scenario-c-k8s-jwt.mp4` |
+| E. Vault PKI X.509-SVID and rotation | `media/scenario-e-k8s-mtls.mp4` |
+| D. Identities and entities at scale | `media/scenario-d-identity-at-scale.mp4` |
 
 ## Sequence diagrams
 

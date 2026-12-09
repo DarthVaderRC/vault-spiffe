@@ -16,7 +16,7 @@ if [[ $# -eq 0 ]]; then
 fi
 
 for tape in "$@"; do
-  echo "==> recording media/${tape}.mp4"
+  echo "==> recording ${tape}"
   vhs "demo/recordings/${tape}.tape"
 done
 
