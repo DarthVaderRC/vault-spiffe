@@ -1,4 +1,4 @@
-# Runbook: SPIRE and Vault, from attestation to access at scale
+# Runbook: workload identity with SPIFFE, SPIRE and Vault
 
 **Theme.** SPIRE answers "which workload is this?" through attestation. Vault answers "what may it do?" and brokers the access: database logins, secrets, certificates. The two meet at the SPIFFE ID, and the way you design and manage that ID decides how identity behaves as you scale.
 
@@ -12,7 +12,20 @@ The fraud-operations team runs three services in Kubernetes: `fraud-scorer`, `fr
 - **Relying party for SPIRE SVIDs.** One SPIFFE auth mount (`auth/spire`) trusts the SPIRE bundle endpoint and accepts both X.509-SVIDs and JWT-SVIDs. The Vault entity alias is the SPIFFE ID.
 - **Access broker.** Vault turns a SPIFFE identity into a dynamic Postgres login, a scoped secret, or a certificate.
 
-Two Vault-only scenarios (C and E) show the same SPIFFE IDs issued by Vault itself, for teams that do not run SPIRE.
+Three Vault-only scenarios show the same ideas for teams that do not run SPIRE. Each starts from the identity Kubernetes already gives every pod:
+
+- **C.** The `relationship-assistant` workload (an AI agent in the story) gets a JWT-SVID from Vault with business claims, and a downstream insights API validates it through Vault's OIDC discovery and JWKS endpoints.
+- **E.** `payments-api` and `mtls-backend` get X.509-SVIDs from Vault PKI and check each other's SPIFFE IDs over mutual TLS before any payment data is returned.
+- **F.** `relationship-assistant` gets a just-in-time Postgres login from Vault, uses it, and has it revoked on demand, so a leaked credential is useless.
+
+Two trust domains keep the stories apart: `spire.hashibank.demo` for identities SPIRE issues (A, B, D) and `hashibank.demo` for identities Vault issues (C, E).
+
+| | X.509-SVID | JWT-SVID |
+|---|---|---|
+| Presented in | The TLS handshake (mutual TLS) | An HTTP `Authorization: Bearer` header |
+| Lifetime in this demo | 15 minutes (A), 8 hours (E) | 60 seconds (B), 15 minutes (C) |
+| Suits | Service-to-service mutual TLS | API calls, crossing proxies and networks |
+| Vault login | `auth/spire` over mTLS (A) | `auth/spire` with a bearer token (B) |
 
 ## Demo recordings
 
@@ -31,10 +44,11 @@ GitHub plays a video inline only when it is uploaded as an attachment. To embed:
 | C. Vault-minted JWT-SVID | `media/scenario-c-k8s-jwt.mp4` |
 | E. Vault PKI X.509-SVID and rotation | `media/scenario-e-k8s-mtls.mp4` |
 | D. Identities and entities at scale | `media/scenario-d-identity-at-scale.mp4` |
+| F. Just-in-time database credentials | `media/scenario-f-k8s-jit.mp4` |
 
 ## Sequence diagrams
 
-In demo order: A, B, C, E, then D.
+In demo order: A, B, C, E, D, then F.
 
 **A. Attestation to database access**
 
@@ -56,6 +70,10 @@ In demo order: A, B, C, E, then D.
 
 ![Identity and entity management at scale](../../media/sequence-entity-scale.svg)
 
+**F. Just-in-time database credentials (no SPIRE)**
+
+![Just-in-time dynamic database credentials](../../media/sequence-k8s-jit.svg)
+
 ---
 
 ## Pre-flight
@@ -64,8 +82,10 @@ Run from the `demo/` directory. Allow about 10 minutes for a cold bootstrap.
 
 ```bash
 # 1. Clean bootstrap: Vault, kind, Kubernetes auth, Vault-only workloads
+#    (needs license.hclic at the repository root: Vault Enterprise features)
 ./scripts/teardown.sh
 ./scripts/bootstrap.sh
+./scripts/bootstrap.sh review     # optional: page through the Vault and Kubernetes config
 
 # 2. SPIRE inside kind, Vault as its upstream root, fraud-ops workloads
 ./scripts/bootstrap.sh spire-k8s
@@ -78,8 +98,10 @@ export HASHIBANK_DEMO_NO_PAUSE=1
 ./scripts/demo-k8s-jwt.sh
 ./scripts/demo-k8s-mtls.sh
 ./scripts/demo-identity-at-scale.sh
+./scripts/demo-k8s-jit.sh
 unset HASHIBANK_DEMO_NO_PAUSE
 ./scripts/demo-identity-at-scale.sh reset
+./scripts/demo-k8s-jit.sh reset
 ```
 
 Checks before going live:
@@ -88,7 +110,7 @@ Checks before going live:
 - The `fraud-reporter` app log shows `open_fraud_alerts=5` lines: `kubectl -n fraud-ops logs fraud-reporter -c app --tail=3` with `KUBECONFIG=runtime/kind/kubeconfig`.
 - Scenario A's X.509-SVID lives 15 minutes. If you stop between `fetch-svid` and `vault-login` for longer than that, rerun from `fetch-svid`.
 
-## Live run (about 24 minutes)
+## Live run (about 27 minutes)
 
 Every scenario pauses before each call. Press `Enter` to advance. Each checkpoint can also be run on its own by name, `status` shows progress, and `reset` clears it.
 
@@ -107,8 +129,9 @@ Every scenario is scripted for tell-show-tell. The narration lives only in this 
 | C | `./scripts/demo-k8s-jwt.sh` | Vault mints the JWT-SVID itself (no SPIRE) | 3 min |
 | E | `./scripts/demo-k8s-mtls.sh` | Vault PKI issues the X.509-SVID (no SPIRE), then rotation | 3 min |
 | D | `./scripts/demo-identity-at-scale.sh` | Managing identities and entities at scale | 7 min |
+| F | `./scripts/demo-k8s-jit.sh` | Just-in-time database credentials, revoked on demand (no SPIRE) | 3 min |
 
-C and E open with configuration reads (roles and service accounts). The tables mark them *(config)*: press `Enter` through them quickly to stay in time. Longer talk tracks for C and E are in [spiffe-identities.md](./spiffe-identities.md) and [../DEMO_WALKTHROUGH.md](../DEMO_WALKTHROUGH.md).
+C, E and F open with configuration reads (roles and service accounts). The tables mark them *(config)*: press `Enter` through them quickly to stay in time.
 
 ### A. Attestation to access: `demo-spire-k8s-x509.sh`
 
@@ -164,7 +187,7 @@ Opening line: "An identity alone does not open a database. Vault turns it into a
 
 ### B. No app code: `demo-spire-k8s-agent.sh`
 
-14 pauses. Step 1.1 runs as soon as the script starts, so give checkpoint 1's opening line and the 1.1 tell before you launch it.
+15 pauses. Step 1.1 runs as soon as the script starts, so give checkpoint 1's opening line and the 1.1 tell before you launch it.
 
 **Checkpoint 1: Pod anatomy: helper, agent, app** (`sidecars`)
 Opening line: "This is how most teams adopt workload identity: the application changes nothing. Two sidecars do the work."
@@ -183,6 +206,7 @@ Opening line: "Let's watch the identity side first."
 |---|---|---|---|
 | 2.1 | "spiffe-helper's log." | `JWT SVID updated` lines about every 30 seconds. | "The demo cuts the lifetime to 60 seconds, so the helper refreshes at half-life, about every 30 seconds. In production you would use minutes, not seconds." |
 | 2.2 | "What's inside the token, read from the Vault Agent container." | Claims: `sub` is the SPIFFE ID `.../ns/fraud-ops/sa/fraud-reporter`, audience `vault-spire-demo`, a 60-second lifetime. | "The subject is the workload's SPIFFE ID. The audience pins it to Vault, so the token is useless anywhere else." |
+| 2.3 | "Before Agent does it for us, log in with that token by hand." | A plain `curl` to `auth/spire/login` with the JWT-SVID as a bearer token: a 60-second service token (redacted), policy `access-spire-demo`, the SPIFFE ID and the entity ID. | "That is the whole protocol: a bearer token, one HTTP call. Any app can do it. Vault Agent just does it for you, and keeps doing it as the token rotates." |
 
 **Checkpoint 3: Vault Agent SPIFFE auto-auth** (`agent-login`)
 Opening line: "Now the Vault side: Vault Agent logs in with that JWT-SVID."
@@ -347,11 +371,49 @@ Opening line: "Finally, lifecycle. What happens to entities when workloads go aw
 | 5.4 | "This month's activity export for the SPIFFE auth method." | The entities that logged in, with alias, first-use time and metadata. | "This is how you see which workloads authenticated, when, and through which mount. The export can lag up to 20 minutes, so the most recent logins may not show yet." |
 | 5.5 | "Delete the stale entities." | `stale_entities_deleted: 5`, `per_pod_entities_remaining: 0`. | "Cleanup keeps identity manageable. Clients already recorded this month still count." |
 
+### F. Just-in-time database credentials, no SPIRE: `demo-k8s-jit.sh`
+
+7 pauses. Step 1.1 runs as soon as the script starts, so give checkpoint 1's opening line and the 1.1 tell before you launch it. Run `./scripts/demo-k8s-jit.sh reset` before you start; the lease from a previous run is already revoked.
+
+**Checkpoint 1: Kubernetes auth login** (`kubernetes-login`)
+Opening line: "Static database passwords are the credential most likely to leak. Here the workload never holds one for longer than a few minutes."
+
+| Step | Tell (before) | Show (on screen) | Tell (after) |
+|---|---|---|---|
+| 1.1 *(config)* | "The Vault role for relationship-assistant." | Kubernetes auth role: service account `relationship-assistant` in namespace `assistants`, policies `identity-assistant-k8s-spiffe` and `identity-assistant-k8s-jit`. | "Bound to one service account in one namespace." |
+| 1.2 | "The pod logs in with its service account token." | The login response: the two policies, a short-lived token (redacted), the service account metadata. | "No static secret. The workload's platform identity became a Vault token with exactly these policies." |
+
+**Checkpoint 2: Just-in-time database credentials** (`broker-db-creds`)
+Opening line: "With that token, the workload asks Vault for a database login."
+
+| Step | Tell (before) | Show (on screen) | Tell (after) |
+|---|---|---|---|
+| 2.1 *(config)* | "The dynamic database role." | `assistant-insights-readonly`: the creation SQL, a 5-minute default TTL and a 30-minute maximum. | "Vault creates a Postgres user to this template on every request." |
+| 2.2 | "Request the credentials." | A new `v-kubernet-assistan-...` user with a 5-minute lease. The password is redacted. | "This user did not exist a second ago and will be gone in five minutes." |
+
+**Checkpoint 3: Relationship insights query** (`query-insights`)
+Opening line: "Now the workload does real work with it."
+
+| Step | Tell (before) | Show (on screen) | Tell (after) |
+|---|---|---|---|
+| 3.1 | "Query the relationship data as that user." | Five `customer_relationships` rows, queried as the ephemeral user. | "The database's own logs name this exact user, so every query is attributable to the workload that asked for it." |
+
+**Checkpoint 4: Lease revocation proof** (`revoke-lease`)
+Opening line: "What if that credential leaks?"
+
+| Step | Tell (before) | Show (on screen) | Tell (after) |
+|---|---|---|---|
+| 4.1 | "The lease behind the credential." | `vault lease lookup`: the expiry time. | "Vault tracks every credential it issued." |
+| 4.2 | "Revoke it now, without waiting for the TTL." | `vault lease revoke`. | |
+| 4.3 | "Try the same credential again." | The reconnect fails with `password authentication failed`. | "Revoked means gone: Vault dropped the user. A copied credential is now useless. That is the difference between a static secret and a just-in-time one." |
+
 Background facts for Q&A:
 
 - A Vault client is a unique entity per auth mount alias and namespace. Batch tokens count like service tokens. Clusters do not deduplicate with each other.
 - Pre-created aliases are matched at login (verified on 2.2.2). Templated policies and group policies apply to batch tokens.
 - `workload_id_patterns` supports a trailing `*` (prefix match) and `+` (one path segment).
+- Vault Agent's SPIFFE auto-auth reads the SVID from a file (JWT) or uses a client certificate (X.509). It does not call the Workload API itself, which is why B pairs it with spiffe-helper.
+- Vault does not attest workloads. In A, B and D SPIRE attests; in C, E and F Kubernetes auth is the trust source.
 
 ## Backup plan
 
@@ -359,5 +421,5 @@ Background facts for Q&A:
 - `./scripts/<scenario>.sh status` shows completed checkpoints. Any checkpoint can be replayed by name.
 - If SPIRE misbehaves, `./scripts/bootstrap.sh spire-k8s` is safe to rerun. It restarts `fraud-reporter` and keeps entries and entities.
 - If scenario D was interrupted, `./scripts/demo-identity-at-scale.sh reset` restores the baseline: ledger-sync at 1 replica, no per-pod entries or entities, fraud-scorer with one front door.
-- The Docker Compose SPIRE overlay (`./scripts/bootstrap.sh spire`, then `demo-spire-x509.sh`, `demo-spire-jwt.sh`, `demo-spire-upstreamauthority.sh`) runs alongside kind as a second fallback.
+- If scenario F was run before, `./scripts/demo-k8s-jit.sh reset` lets it issue a fresh credential.
 - For the performance replica and DR `iss` question, `./scripts/perf-repl-spiffe-issuer.sh` shows the replica minting with its own cluster address when `jwt_issuer_url` is not set.
