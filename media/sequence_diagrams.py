@@ -236,8 +236,8 @@ def diagrams() -> list[Diagram]:
     out.append(Diagram(
         slug="sequence-k8s-mtls",
         title="Zero-trust mTLS between Kubernetes microservices",
-        subtitle="Kubernetes auth -> Vault PKI X.509-SVIDs -> mutual SPIFFE-ID verification",
-        footer="Workload identity - both peers present Vault-issued SPIFFE certificates",
+        subtitle="Kubernetes auth -> Vault PKI X.509-SVIDs -> mutual SPIFFE-ID verification -> rotation",
+        footer="Both peers present Vault-issued SPIFFE certificates; rotating them adds no entities",
         participants=[
             Participant("payments-api", "frontend workload", "#0f62fe"),
             Participant("Vault", "hashibank.demo", "#8a3ffc"),
@@ -252,6 +252,8 @@ def diagrams() -> list[Diagram]:
             Message(0, 2, "mutual-TLS GET /api/payments/status", "both present SPIFFE SVIDs", "request"),
             Message(2, 2, "verify client SPIFFE-ID, authorize", "", "self"),
             Message(2, 0, "200 payment status", "authorized peer + payment_reference", "response-blue"),
+            Message(0, 1, "rotation: log in + reissue, 3 times", "same SPIFFE ID in each request", "request"),
+            Message(1, 0, "3 X.509-SVIDs, 3 serial numbers", "still 1 Vault entity", "response"),
         ],
     ))
 

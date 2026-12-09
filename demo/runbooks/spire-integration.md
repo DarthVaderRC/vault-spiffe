@@ -34,9 +34,25 @@ GitHub plays a video inline only when it is uploaded as an attachment. To embed:
 
 ## Sequence diagrams
 
+In demo order: A, B, C, E, then D.
+
+**A. Attestation to database access**
+
 ![SPIRE in Kubernetes: attestation to database access](../../media/sequence-spire-k8s-x509.svg)
 
+**B. Vault Agent sidecar, no app code**
+
 ![Vault Agent SPIFFE auto-auth with a SPIRE JWT-SVID](../../media/sequence-spire-k8s-agent.svg)
+
+**C. Vault-minted JWT-SVID (no SPIRE)**
+
+![Vault mints a JWT-SVID that a downstream API verifies through discovery and JWKS](../../media/sequence-k8s-jwt.svg)
+
+**E. Vault PKI X.509-SVID and rotation (no SPIRE)**
+
+![Vault PKI issues X.509-SVIDs for mutual TLS, then rotation keeps one entity](../../media/sequence-k8s-mtls.svg)
+
+**D. Identities and entities at scale**
 
 ![Identity and entity management at scale](../../media/sequence-entity-scale.svg)
 
