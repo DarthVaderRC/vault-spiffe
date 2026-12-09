@@ -21,6 +21,31 @@ class DemoCommandError(RuntimeError):
 
 _PAUSE_FIRST_CALL_SEEN = False
 
+# Step numbering for the checkpoint this process runs (one per process).
+_CHECKPOINT_NUMBER: int | None = None
+_CALL_NUMBER = 0
+
+
+def set_checkpoint(steps: list[Any], step_id: str) -> None:
+    """Number this checkpoint's calls <checkpoint>.<call> in their headings.
+
+    Prints nothing. The runbook uses the same numbers, so the presenter can
+    follow along; all narration stays in the runbook, off screen.
+    """
+    global _CHECKPOINT_NUMBER, _CALL_NUMBER
+
+    _CHECKPOINT_NUMBER = [step.id for step in steps].index(step_id) + 1
+    _CALL_NUMBER = 0
+
+
+def _next_label() -> str:
+    global _CALL_NUMBER
+
+    if _CHECKPOINT_NUMBER is None:
+        return ""
+    _CALL_NUMBER += 1
+    return f"{_CHECKPOINT_NUMBER}.{_CALL_NUMBER}"
+
 
 def _maybe_pause() -> None:
     """Pause before a presenter-facing call so output does not scroll away.
@@ -74,8 +99,9 @@ def run_text_command(
     show_command: bool = True,
 ) -> str:
     prepared = _prepare_command(command)
+    label = _next_label()
     _maybe_pause()
-    _print_heading(title)
+    _print_heading(title, label)
     if show_command:
         _print_command(prepared)
     output = _run_shell(prepared, env=env)
@@ -136,8 +162,9 @@ def print_json(title: str, data: Any, *, command: str | None = None) -> None:
     The full object is shown (json.dumps indent=2); this is not a curated
     summary.
     """
+    label = _next_label()
     _maybe_pause()
-    _print_heading(title)
+    _print_heading(title, label)
     if command:
         _print_command(_prepare_command(command))
     print(json.dumps(data, indent=2, default=str))
@@ -188,9 +215,9 @@ def _prepare_command(command: str) -> str:
     return textwrap.dedent(command).strip()
 
 
-def _print_heading(title: str) -> None:
+def _print_heading(title: str, label: str = "") -> None:
     print()
-    print(f"=== {title} ===")
+    print(f"=== {label} {title} ===" if label else f"=== {title} ===")
     print()
 
 

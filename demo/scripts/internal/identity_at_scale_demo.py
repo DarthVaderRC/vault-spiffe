@@ -31,7 +31,7 @@ from hashibank_demo.checkpoints import (
     scenario_state_path,
 )
 from hashibank_demo.transcript import (
-    print_info,
+    set_checkpoint,
     print_json,
     print_reset,
     print_status,
@@ -319,8 +319,6 @@ def id_design_step(state: dict) -> dict:
     summary = {
         "per_service": {"spiffe_ids": 1, "vault_entities": len({row["entity"] for row in per_service})},
         "per_pod": {"spiffe_ids": REPLICAS, "vault_entities": len({row["entity"] for row in per_pod})},
-        "client_count": "Each entity that logs in counts as one client for the month, so this is also the client delta.",
-        "guidance": "Name the service, not the replica. Per-replica attribution belongs in audit logs and SVID serials.",
     }
     print_json(
         "Same workload, same traffic: the ID design decides the entity count",
@@ -363,8 +361,6 @@ def front_doors_step(state: dict) -> dict:
         "same_entity": after_spiffe == after_k8s,
         "aliases": [{"name": alias["name"], "mount_path": alias["mount_path"]} for alias in entity["aliases"]],
         "metadata": entity["metadata"],
-        "note": "Both entity IDs are already in this month's activity log. Prevent it: "
-                "onboarding creates the alias for every front door before the first login.",
     }
     print_json("Both logins now resolve to one entity", after, command="vault read identity/entity/name/fraud-scorer")
     summary = {"entities_before": len({row["entity_id"] for row in before}), "entities_after": 1 if after["same_entity"] else 2}
@@ -412,10 +408,6 @@ def policy_at_scale_step(state: dict) -> dict:
         matrix,
         command="VAULT_TOKEN=<workload token> vault kv get kv/apps/<name>/config ; vault read database/creds/fraud-readonly",
     )
-    print_info(
-        "Onboarding a new fraud-ops service = a SPIRE registration entry + a named entity (and group membership if it needs shared access).",
-        "No new auth role. No new policy.",
-    )
     summary = {"matrix": matrix}
     record_step(state, STEPS, "policy-at-scale", summary=summary)
     return summary
@@ -450,7 +442,7 @@ def lifecycle_step(state: dict) -> dict:
         and not any(alias in registered for alias in spire_aliases)
     }
     print_json(
-        "Hygiene job: compare Vault aliases with SPIRE registration entries (the source of truth)",
+        "Hygiene job: compare Vault aliases with SPIRE registration entries",
         {"registered_spiffe_ids": len(registered), "stale_entities": sorted(info["name"] for info in stale.values())},
         command="spire-server entry show -output json  vs  vault list -detailed identity/entity/id",
     )
@@ -478,7 +470,7 @@ def lifecycle_step(state: dict) -> dict:
         if row.get("mount_path") == "auth/spire/"
     ]
     print_json(
-        "Activity export for this month, auth/spire clients (may lag up to 20 minutes)",
+        "Activity export for this month, auth/spire clients",
         spire_rows,
         command=f"vault read -format=json sys/internal/counters/activity/export start_time={start} end_time={end}",
     )
@@ -486,9 +478,8 @@ def lifecycle_step(state: dict) -> dict:
     summary = {
         "stale_entities_deleted": len(stale),
         "per_pod_entities_remaining": len(remaining),
-        "note": "Cleanup keeps identity manageable. Clients already recorded this month stay counted.",
     }
-    print_json("Result", summary)
+    print_json("Hygiene job: delete the stale entities", summary)
     record_step(state, STEPS, "lifecycle", summary=summary, prepared_payload=summary)
     return summary
 
@@ -527,11 +518,13 @@ def main() -> None:
             reset_state(SCENARIO)
             state = load_state(SCENARIO, PERSONA, STEPS)
             for step in STEPS:
+                set_checkpoint(STEPS, step.id)
                 STEP_HANDLERS[step.id](state)
                 save_state(SCENARIO, state)
             return
 
         state = load_state(SCENARIO, PERSONA, STEPS)
+        set_checkpoint(STEPS, args.command)
         STEP_HANDLERS[args.command](state)
         save_state(SCENARIO, state)
     except Exception as exc:  # noqa: BLE001

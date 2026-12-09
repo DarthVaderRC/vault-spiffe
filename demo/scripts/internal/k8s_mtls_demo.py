@@ -16,6 +16,7 @@ from hashibank_demo.checkpoints import (
     step_artifacts,
 )
 from hashibank_demo.transcript import (
+    set_checkpoint,
     print_json,
     print_reset,
     print_status,
@@ -369,6 +370,7 @@ jq -nc --arg uri "{FRONTEND_SPIFFE_ID}" "{{\\"uri_sans\\": \\$uri, \\"ttl\\": \\
 
 
 def execute_step(state: dict, step_id: str) -> dict:
+    set_checkpoint(STEPS, step_id)
     if step_id == "kubernetes-login":
         return kubernetes_login_step(state)
     if step_id == "issue-certificate":

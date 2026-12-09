@@ -27,6 +27,7 @@ from hashibank_demo.checkpoints import (
     step_artifacts,
 )
 from hashibank_demo.transcript import (
+    set_checkpoint,
     print_info,
     print_json,
     print_reset,
@@ -265,7 +266,7 @@ def rotation_step(state: dict) -> dict:
             or 0
         ),
     }
-    print_json("Result", summary)
+    print_json("Rotation result", summary)
     record_step(state, STEPS, "rotation", summary=summary, prepared_payload=summary)
     return summary
 
@@ -303,11 +304,13 @@ def main() -> None:
             reset_state(SCENARIO)
             state = load_state(SCENARIO, PERSONA, STEPS)
             for step in STEPS:
+                set_checkpoint(STEPS, step.id)
                 STEP_HANDLERS[step.id](state)
                 save_state(SCENARIO, state)
             return
 
         state = load_state(SCENARIO, PERSONA, STEPS)
+        set_checkpoint(STEPS, args.command)
         STEP_HANDLERS[args.command](state)
         save_state(SCENARIO, state)
     except Exception as exc:  # noqa: BLE001

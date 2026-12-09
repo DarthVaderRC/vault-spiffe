@@ -23,6 +23,7 @@ from hashibank_demo.checkpoints import (
     step_artifacts,
 )
 from hashibank_demo.transcript import (
+    set_checkpoint,
     print_json,
     print_reset,
     print_status,
@@ -86,16 +87,17 @@ def _vault_login_script() -> str:
 
 
 def attestation_step(state: dict) -> dict:
+    set_checkpoint(STEPS, "attestation")
     run_text_command(
-        "SPIRE agents attested with k8s_psat (projected service account token)",
+        "Agents SPIRE has attested (node attestation with k8s_psat)",
         _spire_server("agent list"),
     )
     run_text_command(
-        f"Registration entry for {POD_NAME}: selectors the agent must observe",
+        f"Registration entry for {POD_NAME}",
         _spire_server(f"entry show -spiffeID {SPIFFE_ID}"),
     )
     pod_facts = run_text_command(
-        "What the kubelet reports about the pod (the facts the agent attests)",
+        f"What Kubernetes reports about the {POD_NAME} pod",
         f"kubectl get pod -n {WORKLOAD_NAMESPACE} {POD_NAME} "
         "-o jsonpath='namespace={.metadata.namespace}{\"\\n\"}serviceAccount={.spec.serviceAccountName}{\"\\n\"}node={.spec.nodeName}{\"\\n\"}'",
     )
@@ -110,15 +112,16 @@ def attestation_step(state: dict) -> dict:
 
 def fetch_svid_step(state: dict) -> dict:
     require_step_dependencies(state, STEPS, "fetch-svid")
+    set_checkpoint(STEPS, "fetch-svid")
     run_text_command(
-        "fraud-scorer asks the node's SPIRE agent for its identity (no credentials in the pod)",
+        f"{POD_NAME} fetches its X.509-SVID from the Workload API",
         _pod(
             f"rm -rf {SVID_DIR} && mkdir -p {SVID_DIR} && "
             f"spire-agent api fetch x509 -socketPath {AGENT_SOCKET} -write {SVID_DIR}"
         ),
     )
     run_text_command(
-        "The X.509-SVID: SPIFFE ID in the URI SAN, short lifetime",
+        "Inside the X.509-SVID",
         _pod(
             f"openssl x509 -in {SVID_DIR}/svid.0.pem -noout -subject -issuer "
             "-ext subjectAltName -startdate -enddate"
@@ -132,21 +135,22 @@ def fetch_svid_step(state: dict) -> dict:
 def verify_chain_step(state: dict) -> dict:
     require_step_dependencies(state, STEPS, "verify-chain")
     root_token = read_text(ROOT_TOKEN_FILE)
+    set_checkpoint(STEPS, "verify-chain")
 
     run_text_command(
-        "Certificates in the SVID: leaf, then the SPIRE intermediate CA",
+        "Certificates in the SVID",
         _pod(f"openssl crl2pkcs7 -nocrl -certfile {SVID_DIR}/svid.0.pem | openssl pkcs7 -print_certs -noout"),
     )
     run_text_command(
-        "Verify the SVID against the SPIRE trust bundle",
+        "Verify the SVID against SPIRE's trust bundle",
         _pod(f"openssl verify -CAfile {SVID_DIR}/bundle.0.pem -untrusted {SVID_DIR}/svid.0.pem {SVID_DIR}/svid.0.pem"),
     )
     bundle_root = run_text_command(
-        "Root of the SPIRE trust bundle",
+        "Root of SPIRE's trust bundle",
         _pod(f"openssl x509 -in {SVID_DIR}/bundle.0.pem -noout -subject -fingerprint -sha256"),
     )
     vault_root = run_vault_command(
-        "Root held by Vault PKI (spire-pki): SPIRE's upstream authority",
+        "Root held by Vault PKI (spire-pki)",
         "vault read -field=certificate spire-pki/cert/ca | openssl x509 -noout -subject -fingerprint -sha256",
         token=root_token,
     )
@@ -161,7 +165,10 @@ def verify_chain_step(state: dict) -> dict:
     if not match:
         raise RuntimeError("SPIRE trust bundle root does not match the Vault spire-pki root")
     summary = {"chain_verified": True, "root_matches_vault_spire_pki": match}
-    print_json("Result", summary)
+    print_json(
+        "Check: SPIRE's bundle root matches Vault's root",
+        summary,
+    )
     record_step(state, STEPS, "verify-chain", summary=summary)
     return summary
 
@@ -169,6 +176,7 @@ def verify_chain_step(state: dict) -> dict:
 def vault_login_step(state: dict) -> dict:
     require_step_dependencies(state, STEPS, "vault-login")
     root_token = read_text(ROOT_TOKEN_FILE)
+    set_checkpoint(STEPS, "vault-login")
 
     auth_config = json.loads(
         run_captured(
@@ -181,7 +189,7 @@ def vault_login_step(state: dict) -> dict:
         )
     )["data"]
     print_json(
-        "Vault SPIFFE auth trusts the SPIRE bundle endpoint (https_web_bundle)",
+        "How Vault trusts SPIRE: the SPIFFE auth method's configuration",
         {
             key: auth_config.get(key)
             for key in (
@@ -196,7 +204,7 @@ def vault_login_step(state: dict) -> dict:
         command=f"vault read auth/{VAULT_AUTH_PATH}/config",
     )
     run_vault_command(
-        "Vault role: which SPIFFE IDs may log in and what they get",
+        "Vault role: which SPIFFE IDs may log in, and what they get",
         f"vault read auth/{VAULT_AUTH_PATH}/role/{VAULT_ROLE}",
         token=root_token,
     )
@@ -206,7 +214,7 @@ def vault_login_step(state: dict) -> dict:
         raise RuntimeError(f"Vault login failed: {login['errors']}")
     auth = login["auth"]
     print_json(
-        "Login over mTLS: the X.509-SVID is the only credential",
+        f"{POD_NAME} logs in with its X.509-SVID over mutual TLS",
         {
             "token_type": auth["token_type"],
             "policies": auth["policies"],
@@ -229,7 +237,7 @@ def vault_login_step(state: dict) -> dict:
         )
     )["data"]
     print_json(
-        "Vault entity: the alias name is the SPIFFE ID",
+        "The Vault entity behind that token",
         {
             "entity_name": entity["name"],
             "aliases": [
@@ -258,6 +266,7 @@ def vault_login_step(state: dict) -> dict:
 def database_access_step(state: dict) -> dict:
     require_step_dependencies(state, STEPS, "database-access")
     token = step_artifacts(state, "vault-login")["client_token"]
+    set_checkpoint(STEPS, "database-access")
 
     creds = json.loads(
         run_captured(
@@ -272,7 +281,7 @@ def database_access_step(state: dict) -> dict:
     username = creds["data"]["username"]
     password = creds["data"]["password"]
     print_json(
-        "Short-lived Postgres login, created on request for this SPIFFE identity",
+        f"Vault creates a Postgres login for {POD_NAME}",
         {
             "lease_id": creds["lease_id"],
             "lease_duration": creds["lease_duration"],
@@ -296,7 +305,7 @@ print(json.dumps(rows, default=str))
 PY"""
     rows = json.loads(run_captured(_pod(query)))
     print_json(
-        "fraud-scorer reads fraud_alerts with the dynamic login",
+        f"{POD_NAME} queries fraud_alerts with that login",
         rows,
         command=f"psql 'host={POSTGRES_HOST} port={POSTGRES_PORT} dbname={POSTGRES_DB} user={username}' "
         "-c 'SELECT ... FROM fraud_alerts'",
