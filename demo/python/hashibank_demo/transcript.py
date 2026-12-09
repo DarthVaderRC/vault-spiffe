@@ -83,14 +83,6 @@ def shell_quote(value: str | Path) -> str:
     return shlex.quote(str(value))
 
 
-def demo_relative_path(value: str | Path) -> str:
-    candidate = Path(value)
-    try:
-        return str(candidate.relative_to(DEMO_COMMAND_CWD))
-    except ValueError:
-        return str(candidate)
-
-
 def run_text_command(
     title: str,
     command: str,
@@ -170,10 +162,6 @@ def print_json(title: str, data: Any, *, command: str | None = None) -> None:
     print(json.dumps(data, indent=2, default=str))
 
 
-def print_highlights(*lines: str) -> None:
-    _ = lines
-
-
 def print_info(*lines: str) -> None:
     entries = [line for line in lines if line]
     if not entries:
@@ -199,15 +187,6 @@ def print_reset(scenario: str, _checkpoint_file: str, *, extra_lines: list[str] 
     print(f"Reset {scenario} checkpoint state.")
     for line in extra_lines or []:
         print()
-        print(line)
-
-
-def print_step_footer(state: dict[str, Any], _script_name: str, *, extra_lines: list[str] | None = None) -> None:
-    entries = [line for line in extra_lines or [] if line]
-    if not entries:
-        return
-    print()
-    for line in entries:
         print(line)
 
 
