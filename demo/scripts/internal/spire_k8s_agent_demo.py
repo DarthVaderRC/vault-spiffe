@@ -32,6 +32,7 @@ from hashibank_demo.transcript import (
     print_json,
     print_reset,
     print_status,
+    redact_secrets,
     run_captured,
     run_text_command,
     run_vault_command,
@@ -165,8 +166,41 @@ def jwt_svid_step(state: dict) -> dict:
         view,
         command=f"kubectl -n {NAMESPACE} exec {POD} -c vault-agent -- cat {JWT_FILE} | cut -d. -f2 | base64 -d",
     )
-    record_step(state, STEPS, "jwt-svid", summary=view, artifacts={"iat": _claims(token)["iat"]})
-    return view
+    # The same JWT-SVID logs in to Vault directly; Vault Agent only automates this call.
+    login = json.loads(
+        run_captured(
+            f"curl --silent --show-error --cacert $VAULT_CACERT --request POST "
+            f"--header 'Authorization: Bearer {token}' "
+            f"--data '{{\"role\": \"{VAULT_ROLE}\", \"type\": \"jwt\"}}' "
+            f"$VAULT_ADDR/v1/auth/{VAULT_AUTH_PATH}/login",
+            env=VAULT_ENV,
+        )
+    )
+    if login.get("errors"):
+        raise RuntimeError(f"JWT-SVID login failed: {login['errors']}")
+    auth = login["auth"]
+    print_json(
+        "The same JWT-SVID logs in to Vault directly, no Agent involved",
+        redact_secrets(
+            {
+                "client_token": auth["client_token"],
+                "accessor": auth["accessor"],
+                "token_type": auth["token_type"],
+                "lease_duration": auth["lease_duration"],
+                "policies": auth["policies"],
+                "spiffe_id": auth["metadata"].get("spiffe_id"),
+                "entity_id": auth["entity_id"],
+            }
+        ),
+        command=(
+            "curl -H 'Authorization: Bearer <JWT-SVID>' "
+            f"-d '{{\"role\": \"{VAULT_ROLE}\", \"type\": \"jwt\"}}' "
+            f"$VAULT_ADDR/v1/auth/{VAULT_AUTH_PATH}/login"
+        ),
+    )
+    summary = {**view, "direct_login_entity_id": auth["entity_id"]}
+    record_step(state, STEPS, "jwt-svid", summary=summary, artifacts={"iat": _claims(token)["iat"]})
+    return summary
 
 
 def agent_login_step(state: dict) -> dict:

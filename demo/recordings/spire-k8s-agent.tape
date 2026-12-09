@@ -81,5 +81,9 @@ Wait+Line /Press Enter to continue/
 Sleep 8s
 Enter
 
+Wait+Line /Press Enter to continue/
+Sleep 8s
+Enter
+
 Wait+Line /demo>$/
 Sleep 4s

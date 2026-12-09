@@ -17,10 +17,11 @@ from hashibank_demo.checkpoints import (
     step_artifacts,
 )
 from hashibank_demo.transcript import (
-    print_info,
+    set_checkpoint,
     print_json,
     print_reset,
     print_status,
+    redact_secrets,
     run_captured,
     run_vault_command,
 )
@@ -97,7 +98,7 @@ curl --silent --show-error --fail \
     )
     print_json(
         "Assistant Kubernetes auth login",
-        login_data,
+        redact_secrets(login_data),
         command=login_command,
     )
 
@@ -137,7 +138,7 @@ def broker_db_creds_step(state: dict) -> dict:
     )
     print_json(
         "Just-in-time Postgres credentials from Vault",
-        response,
+        redact_secrets(response),
         command=f"vault read {DB_CREDS_PATH}",
     )
 
@@ -287,7 +288,6 @@ PY
         {"db_username": db_artifacts["db_username"], **revoked},
         command=f"psql 'host={POSTGRES_HOST} user={db_artifacts['db_username']} dbname={POSTGRES_DB}'",
     )
-    print_info("Just-in-time identity proven: ephemeral user issued, used, and revoked on demand.")
     summary = {
         "db_username": db_artifacts["db_username"],
         "revoked": True,
@@ -304,6 +304,7 @@ PY
 
 
 def execute_step(state: dict, step_id: str) -> dict:
+    set_checkpoint(STEPS, step_id)
     if step_id == "kubernetes-login":
         return kubernetes_login_step(state)
     if step_id == "broker-db-creds":

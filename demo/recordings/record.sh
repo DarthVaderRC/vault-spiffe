@@ -12,7 +12,7 @@ cd "$ROOT"
 command -v vhs >/dev/null || { echo "vhs is not installed: brew install vhs" >&2; exit 1; }
 
 if [[ $# -eq 0 ]]; then
-  set -- spire-k8s-x509 spire-k8s-agent k8s-jwt k8s-mtls identity-at-scale
+  set -- spire-k8s-x509 spire-k8s-agent k8s-jwt k8s-mtls identity-at-scale k8s-jit
 fi
 
 for tape in "$@"; do

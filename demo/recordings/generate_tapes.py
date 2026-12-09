@@ -33,11 +33,13 @@ class Scenario:
 
 SCENARIOS = [
     Scenario("spire-k8s-x509", "scenario-a-spire-k8s-x509", "demo-spire-k8s-x509.sh", pauses=15),
-    Scenario("spire-k8s-agent", "scenario-b-spire-k8s-agent", "demo-spire-k8s-agent.sh", pauses=14),
+    Scenario("spire-k8s-agent", "scenario-b-spire-k8s-agent", "demo-spire-k8s-agent.sh", pauses=15),
     Scenario("k8s-jwt", "scenario-c-k8s-jwt", "demo-k8s-jwt.sh", pauses=7),
     Scenario("k8s-mtls", "scenario-e-k8s-mtls", "demo-k8s-mtls.sh", pauses=13),
     Scenario("identity-at-scale", "scenario-d-identity-at-scale", "demo-identity-at-scale.sh", pauses=15,
              before="./scripts/demo-identity-at-scale.sh reset >/dev/null"),
+    Scenario("k8s-jit", "scenario-f-k8s-jit", "demo-k8s-jit.sh", pauses=7,
+             before="./scripts/demo-k8s-jit.sh reset >/dev/null"),
 ]
 
 HEADER = """\
