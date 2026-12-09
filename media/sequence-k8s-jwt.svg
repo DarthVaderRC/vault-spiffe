@@ -61,5 +61,5 @@
 <line x1="685.5" y1="658" x2="194.5" y2="658" stroke="#0043ce" stroke-width="1.7" stroke-dasharray="6 4" marker-end="url(#arrowblue)"/>
 <text x="440.0" y="649.0" text-anchor="middle" font-family="IBM Plex Sans" font-size="12.5" font-weight="400" fill="#525252">authorized insights + next-best action</text>
 <g><circle cx="691.5" cy="658.0" r="9" fill="#0f62fe"/><text x="691.5" y="661.5" text-anchor="middle" font-family="IBM Plex Mono" font-size="10.5" font-weight="500" fill="#ffffff">9</text></g>
-<text x="48" y="784" font-family="IBM Plex Mono" font-size="11" fill="#525252">Session 1 - dynamic agent identity for zero-trust service-to-service auth</text>
+<text x="48" y="784" font-family="IBM Plex Mono" font-size="11" fill="#525252">Vault issues the JWT-SVID after a Kubernetes login; the API checks it with Vault&apos;s public keys, no shared secret</text>
 </svg>
